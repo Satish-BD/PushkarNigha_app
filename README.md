@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # pushkar_nigha_app
 
 A new Flutter project.
@@ -15,3 +16,7 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+=======
+# PushkarNigha_app
+PushkarNigha_app for human safety
+>>>>>>> 1ce4e56d150084b6f3f62b533fb1c5b49dcf9cbc
