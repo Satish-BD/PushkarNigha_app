@@ -12,6 +12,7 @@ class ApiService {
   ApiService._internal();
 
   static const String _prefServerUrl = 'pushkara_server_url';
+  static const String _prefAuthToken = 'pushkara_auth_token';
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String vercelProductionUrl = 'https://pushkara-nigha-snowy.vercel.app';
   static String get defaultBaseUrl => _envBaseUrl.isNotEmpty
@@ -34,6 +35,7 @@ class ApiService {
   late Dio _dio;
   PersistCookieJar? _cookieJar;
   String _baseUrl = defaultBaseUrl;
+  String? _authToken;
   bool _initialized = false;
 
   String get baseUrl => _baseUrl;
@@ -50,6 +52,7 @@ class ApiService {
     } else {
       _baseUrl = savedUrl ?? defaultBaseUrl;
     }
+    _authToken = prefs.getString(_prefAuthToken);
 
     _dio = Dio(
       BaseOptions(
@@ -68,6 +71,17 @@ class ApiService {
       _cookieJar = PersistCookieJar(storage: FileStorage(cookiePath));
       _dio.interceptors.add(CookieManager(_cookieJar!));
     }
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final token = _authToken;
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        },
+      ),
+    );
     _initialized = true;
   }
 
@@ -116,8 +130,22 @@ class ApiService {
     await prefs.setString(_prefServerUrl, cleaned);
   }
 
+  Future<void> setAuthToken(String? token, {bool persist = true}) async {
+    final cleaned = token?.trim();
+    _authToken = (cleaned != null && cleaned.isNotEmpty) ? cleaned : null;
+    final prefs = await SharedPreferences.getInstance();
+    if (_authToken != null && persist) {
+      await prefs.setString(_prefAuthToken, _authToken!);
+    } else {
+      await prefs.remove(_prefAuthToken);
+    }
+  }
+
   Future<void> clearCookies() async {
     await _cookieJar?.deleteAll();
+    _authToken = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefAuthToken);
   }
 
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) async {

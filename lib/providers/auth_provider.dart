@@ -21,6 +21,9 @@ class AuthProvider extends ChangeNotifier {
   AppUser? get user => _user;
   String? get error => _error;
   bool get isAdmin => _user?.isAdmin ?? false;
+  bool get isTeamLead => _user?.isTeamLead ?? false;
+  bool get isSupervisor => _user?.isSupervisor ?? false;
+  bool get canManageTeamLeads => _user?.canManageTeamLeads ?? false;
 
   /// Mirrors lib/ghat-access.ts getUserGhatScope()
   String? get userGhatScope {
@@ -29,6 +32,14 @@ class AuthProvider extends ChangeNotifier {
     final ghat = _user!.assignedGhat?.trim();
     if (ghat == null || ghat.isEmpty || ghat.toLowerCase() == 'all') return null;
     return ghat;
+  }
+
+  String? get userServiceScope {
+    if (_user == null) return null;
+    if (_user!.isAdmin || _user!.isSupervisor) return null;
+    final svc = _user!.assignedService?.trim();
+    if (svc == null || svc.isEmpty || svc.toLowerCase() == 'all') return null;
+    return svc;
   }
 
   void clearError() {
@@ -117,6 +128,10 @@ class AuthProvider extends ChangeNotifier {
         _user = AppUser.fromJson(userJson);
         _isAuthenticated = true;
         _requirePasswordChange = res['requirePasswordChange'] == true;
+        final token = res['token']?.toString();
+        if (token != null && token.isNotEmpty) {
+          await _api.setAuthToken(token, persist: rememberMe);
+        }
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(_prefRememberMe, rememberMe);
@@ -163,6 +178,7 @@ class AuthProvider extends ChangeNotifier {
         role: _user!.role,
         assignedDistrict: _user!.assignedDistrict,
         assignedGhat: _user!.assignedGhat,
+        assignedService: _user!.assignedService,
         approved: _user!.approved,
         passwordChanged: true,
         createdAt: _user!.createdAt,
@@ -185,6 +201,7 @@ class AuthProvider extends ChangeNotifier {
     await prefs.setString('pushkara_user_email', u.email);
     await prefs.setString('pushkara_user_district', u.assignedDistrict ?? '');
     await prefs.setString('pushkara_user_ghat', u.assignedGhat ?? '');
+    await prefs.setString('pushkara_user_service', u.assignedService ?? '');
     await prefs.setBool('pushkara_user_pw_changed', u.passwordChanged);
   }
 
@@ -196,9 +213,10 @@ class AuthProvider extends ChangeNotifier {
       id: prefs.getString('pushkara_user_id') ?? '',
       name: prefs.getString('pushkara_user_name') ?? 'Operator',
       email: prefs.getString('pushkara_user_email') ?? '',
-      role: prefs.getString('pushkara_user_role') ?? 'supervisor',
+      role: prefs.getString('pushkara_user_role') ?? 'operator',
       assignedDistrict: prefs.getString('pushkara_user_district'),
       assignedGhat: prefs.getString('pushkara_user_ghat'),
+      assignedService: prefs.getString('pushkara_user_service'),
       passwordChanged: pwChanged,
     );
   }
@@ -212,6 +230,7 @@ class AuthProvider extends ChangeNotifier {
     await prefs.remove('pushkara_user_role');
     await prefs.remove('pushkara_user_district');
     await prefs.remove('pushkara_user_ghat');
+    await prefs.remove('pushkara_user_service');
     await prefs.remove('pushkara_user_pw_changed');
   }
 }

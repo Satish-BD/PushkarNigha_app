@@ -2,9 +2,10 @@ class AppUser {
   final String id;
   final String name;
   final String email;
-  final String role; // admin | supervisor
+  final String role; // admin | operator | supervisor | team_lead
   final String? assignedDistrict;
   final String? assignedGhat;
+  final String? assignedService; // all | medical | lost-found | water-supply | sanitation | rescue | transport
   final bool approved;
   final bool passwordChanged;
   final String? createdAt;
@@ -17,6 +18,7 @@ class AppUser {
     required this.role,
     this.assignedDistrict,
     this.assignedGhat,
+    this.assignedService,
     this.approved = true,
     this.passwordChanged = true,
     this.createdAt,
@@ -24,15 +26,23 @@ class AppUser {
   });
 
   bool get isAdmin => role.toLowerCase() == 'admin';
+  bool get isTeamLead => role.toLowerCase() == 'team_lead';
+  bool get isSupervisor {
+    final lower = role.toLowerCase();
+    return lower == 'operator' || lower == 'supervisor';
+  }
+
+  bool get canManageTeamLeads => isAdmin || isSupervisor;
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? 'Operator',
       email: json['email']?.toString() ?? '',
-      role: json['role']?.toString() ?? 'supervisor',
+      role: json['role']?.toString() ?? 'operator',
       assignedDistrict: json['assignedDistrict']?.toString(),
       assignedGhat: json['assignedGhat']?.toString(),
+      assignedService: json['assignedService']?.toString(),
       approved: json['approved'] ?? true,
       passwordChanged: json['passwordChanged'] ?? true,
       createdAt: json['createdAt']?.toString(),
@@ -109,36 +119,180 @@ class CameraFeed {
 
 class AlertItem {
   final String id;
+  final String? title;
   final String cameraId;
   final String? cameraName;
   final String? cameraLocation;
+  final String? location;
   final String message;
   final String severity;
+  final String priority;
+  final String? ghatId;
+  final String? ghatName;
+  final String? serviceCategory;
+  final String sourceType;
+  final String? serviceRecordId;
   final bool resolved;
   final String createdAt;
+  final String? ackDeadlineAt;
+  final bool acknowledged;
+  final String? acknowledgedBy;
+  final String? acknowledgedAt;
+  final bool escalated;
 
   const AlertItem({
     required this.id,
+    this.title,
     required this.cameraId,
     this.cameraName,
     this.cameraLocation,
+    this.location,
     required this.message,
     required this.severity,
+    this.priority = 'medium',
+    this.ghatId,
+    this.ghatName,
+    this.serviceCategory,
+    this.sourceType = 'camera',
+    this.serviceRecordId,
     required this.resolved,
     required this.createdAt,
+    this.ackDeadlineAt,
+    this.acknowledged = false,
+    this.acknowledgedBy,
+    this.acknowledgedAt,
+    this.escalated = false,
   });
+
+  bool get isUrgentOrCritical {
+    final p = priority.toLowerCase();
+    final s = severity.toUpperCase();
+    return p == 'urgent' ||
+        p == 'high' ||
+        s == 'CRITICAL' ||
+        s == 'HIGH' ||
+        s == 'STAMPEDE_RISK';
+  }
+
+  DateTime? get createdAtDate => DateTime.tryParse(createdAt);
+
+  DateTime? get effectiveAckDeadline {
+    final explicit = DateTime.tryParse(ackDeadlineAt ?? '');
+    if (explicit != null) return explicit;
+    return createdAtDate?.add(const Duration(seconds: 120));
+  }
+
+  bool isEscalatedNow([DateTime? now]) {
+    if (resolved || acknowledged) return false;
+    if (escalated) return true;
+    final deadline = effectiveAckDeadline;
+    if (deadline == null) return false;
+    return (now ?? DateTime.now()).isAfter(deadline);
+  }
+
+  Duration remainingAckSla([DateTime? now]) {
+    final deadline = effectiveAckDeadline;
+    if (deadline == null) return Duration.zero;
+    final diff = deadline.difference(now ?? DateTime.now());
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  String get displayTitle {
+    if (title != null && title!.trim().isNotEmpty) return title!.trim();
+    if (ghatName != null && ghatName!.trim().isNotEmpty) return ghatName!.trim();
+    if (location != null && location!.trim().isNotEmpty) return location!.trim();
+    if (cameraLocation != null && cameraLocation!.trim().isNotEmpty) {
+      return cameraLocation!.trim();
+    }
+    if (cameraName != null && cameraName!.trim().isNotEmpty) {
+      return cameraName!.trim();
+    }
+    return cameraId.isNotEmpty ? cameraId : 'Urgent Ghat Alert';
+  }
+
+  String get displayLocation {
+    final parts = <String>[];
+    if (ghatName != null && ghatName!.trim().isNotEmpty) {
+      parts.add(ghatName!.trim());
+    }
+    final loc = (location != null && location!.trim().isNotEmpty)
+        ? location!.trim()
+        : (cameraLocation != null && cameraLocation!.trim().isNotEmpty)
+            ? cameraLocation!.trim()
+            : (cameraName != null && cameraName!.trim().isNotEmpty)
+                ? cameraName!.trim()
+                : '';
+    if (loc.isNotEmpty && !parts.contains(loc)) {
+      parts.add(loc);
+    }
+    if (parts.isNotEmpty) return parts.join(' • ');
+    return cameraId.isNotEmpty ? cameraId : 'Assigned Ghat';
+  }
+
+  AlertItem copyWith({
+    bool? resolved,
+    bool? acknowledged,
+    String? acknowledgedBy,
+    String? acknowledgedAt,
+    bool? escalated,
+  }) {
+    return AlertItem(
+      id: id,
+      title: title,
+      cameraId: cameraId,
+      cameraName: cameraName,
+      cameraLocation: cameraLocation,
+      location: location,
+      message: message,
+      severity: severity,
+      priority: priority,
+      ghatId: ghatId,
+      ghatName: ghatName,
+      serviceCategory: serviceCategory,
+      sourceType: sourceType,
+      serviceRecordId: serviceRecordId,
+      resolved: resolved ?? this.resolved,
+      createdAt: createdAt,
+      ackDeadlineAt: ackDeadlineAt,
+      acknowledged: acknowledged ?? this.acknowledged,
+      acknowledgedBy: acknowledgedBy ?? this.acknowledgedBy,
+      acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
+      escalated: escalated ?? this.escalated,
+    );
+  }
 
   factory AlertItem.fromJson(Map<String, dynamic> json) {
     final cam = json['camera'] as Map<String, dynamic>?;
+    final ackAt = json['acknowledgedAt']?.toString();
+    final isAck = json['acknowledged'] == true ||
+        (ackAt != null && ackAt.trim().isNotEmpty);
     return AlertItem(
       id: json['id']?.toString() ?? '',
-      cameraId: json['cameraId']?.toString() ?? cam?['cameraId']?.toString() ?? '',
+      title: json['title']?.toString(),
+      cameraId:
+          json['cameraId']?.toString() ?? cam?['cameraId']?.toString() ?? '',
       cameraName: cam?['name']?.toString(),
       cameraLocation: cam?['location']?.toString(),
+      location: json['location']?.toString() ??
+          cam?['location']?.toString() ??
+          cam?['name']?.toString(),
       message: json['message']?.toString() ?? 'Alert triggered',
       severity: json['severity']?.toString() ?? 'HIGH',
+      priority: json['priority']?.toString() ?? 'medium',
+      ghatId: json['ghatId']?.toString(),
+      ghatName: json['ghatName']?.toString(),
+      serviceCategory: json['serviceCategory']?.toString(),
+      sourceType: json['sourceType']?.toString() ?? 'camera',
+      serviceRecordId: json['serviceRecordId']?.toString(),
       resolved: json['resolved'] == true,
-      createdAt: json['timestamp']?.toString() ?? json['createdAt']?.toString() ?? '',
+      createdAt: json['timestamp']?.toString() ??
+          json['createdAt']?.toString() ??
+          '',
+      ackDeadlineAt: json['ackDeadlineAt']?.toString(),
+      acknowledged: isAck,
+      acknowledgedBy: json['acknowledgedBy']?.toString(),
+      acknowledgedAt: ackAt,
+      escalated: json['escalated'] == true,
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
 import '../models/ghat_data.dart';
+import '../models/service_data.dart';
 import '../models/telemetry_models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/socket_provider.dart';
@@ -215,15 +216,26 @@ class AlertsScreen extends StatefulWidget {
 }
 
 class _AlertsScreenState extends State<AlertsScreen> {
-  String _filter = 'All';
+  String _filter = 'Active';
   List<AlertItem> _items = [];
   final Set<String> _locallyResolved = {};
+  final Set<String> _locallyAcked = {};
   bool _loading = true;
+  Timer? _slaTimer;
 
   @override
   void initState() {
     super.initState();
     _fetch();
+    _slaTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _slaTimer?.cancel();
+    super.dispose();
   }
 
   String _formatTimestamp(String value) {
@@ -232,6 +244,31 @@ class _AlertsScreenState extends State<AlertsScreen> {
     return d == null
         ? value
         : DateFormat('dd MMM yyyy, hh:mm a').format(d.toLocal());
+  }
+
+  String _formatCountdown(Duration d) {
+    final mins = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final secs = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  String _ghatLabel(String? ghatId) {
+    if (ghatId == null || ghatId.isEmpty || ghatId == 'all') return 'All Ghats';
+    return kMonitoredGhats
+            .where((g) => g.id == ghatId)
+            .map((g) => g.name)
+            .firstOrNull ??
+        ghatId;
+  }
+
+  String _serviceLabel(String? category) {
+    if (category == null || category.isEmpty) return 'General';
+    if (category == 'all') return 'Ghat-Wide SOS';
+    return kServiceCategories
+            .where((c) => c.id == category)
+            .map((c) => c.shortLabel)
+            .firstOrNull ??
+        category;
   }
 
   Future<void> _fetch() async {
@@ -257,21 +294,26 @@ class _AlertsScreenState extends State<AlertsScreen> {
           : '${a.cameraId}_${a.createdAt}_${a.message}';
       if (seen.add(key)) {
         final isResolved = a.resolved || _locallyResolved.contains(a.id);
+        final isAcked = a.acknowledged || _locallyAcked.contains(a.id);
         combined.add(
-          AlertItem(
-            id: a.id,
-            cameraId: a.cameraId,
-            cameraName: a.cameraName,
-            cameraLocation: a.cameraLocation,
-            message: a.message,
-            severity: a.severity,
+          a.copyWith(
             resolved: isResolved,
-            createdAt: a.createdAt,
+            acknowledged: isAcked,
+            acknowledgedAt: isAcked
+                ? (a.acknowledgedAt ?? DateTime.now().toIso8601String())
+                : a.acknowledgedAt,
           ),
         );
       }
     }
     return combined;
+  }
+
+  Future<void> _handleAcknowledge(SocketProvider socket, AlertItem a) async {
+    setState(() => _locallyAcked.add(a.id));
+    await socket.acknowledgeAlert(a.id);
+    if (!mounted) return;
+    await _fetch();
   }
 
   Future<void> _handleResolve(SocketProvider socket, AlertItem a) async {
@@ -281,8 +323,205 @@ class _AlertsScreenState extends State<AlertsScreen> {
     await _fetch();
   }
 
+  Future<void> _openLogIncidentSheet(
+    BuildContext context,
+    AuthProvider auth,
+    SocketProvider socket,
+  ) async {
+    final titleCtrl = TextEditingController();
+    final locationCtrl = TextEditingController();
+    final msgCtrl = TextEditingController();
+    String priority = 'urgent';
+    String selectedGhat = auth.userGhatScope ?? kMonitoredGhats.first.id;
+    String selectedService =
+        auth.userServiceScope ?? kServiceCategories.first.id;
+    bool submitting = false;
+    String? err;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Log Urgent Field Incident',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.govText,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.location_on_outlined, size: 14),
+                        label: Text(
+                          _ghatLabel(selectedGhat),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Chip(
+                        avatar: const Icon(Icons.miscellaneous_services_outlined, size: 14),
+                        label: Text(
+                          _serviceLabel(selectedService),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (auth.userGhatScope == null) ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedGhat,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Ghat', isDense: true),
+                      items: kMonitoredGhats
+                          .map((g) => DropdownMenuItem(value: g.id, child: Text(g.name)))
+                          .toList(),
+                      onChanged: (v) => setSheetState(() => selectedGhat = v ?? selectedGhat),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (auth.userServiceScope == null) ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedService,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Service Category', isDense: true),
+                      items: kServiceCategories
+                          .map((c) => DropdownMenuItem(value: c.id, child: Text(c.label)))
+                          .toList(),
+                      onChanged: (v) => setSheetState(() => selectedService = v ?? selectedService),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  DropdownButtonFormField<String>(
+                    initialValue: priority,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Priority', isDense: true),
+                    items: const [
+                      DropdownMenuItem(value: 'urgent', child: Text('URGENT (Triggers High-Alert Alarm)')),
+                      DropdownMenuItem(value: 'high', child: Text('High')),
+                      DropdownMenuItem(value: 'medium', child: Text('Medium')),
+                    ],
+                    onChanged: (v) => setSheetState(() => priority = v ?? 'urgent'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Incident Title *',
+                      hintText: 'e.g., Heatstroke collapse near Main Steps',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: locationCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Sector / Landmark',
+                      hintText: 'e.g., Gate 2 Holding Pen',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: msgCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Operational Details *',
+                      hintText: 'Describe immediate support needed...',
+                      isDense: true,
+                    ),
+                  ),
+                  if (err != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      err!,
+                      style: const TextStyle(fontSize: 12, color: AppColors.critRed, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            if (titleCtrl.text.trim().isEmpty || msgCtrl.text.trim().isEmpty) {
+                              setSheetState(() => err = 'Title and details are required.');
+                              return;
+                            }
+                            setSheetState(() {
+                              submitting = true;
+                              err = null;
+                            });
+                            final ok = await socket.createFieldAlert(
+                              title: titleCtrl.text.trim(),
+                              message: msgCtrl.text.trim(),
+                              priority: priority,
+                              location: locationCtrl.text.trim(),
+                              ghatId: selectedGhat,
+                              serviceCategory: selectedService,
+                            );
+                            if (sheetCtx.mounted && ok) {
+                              Navigator.pop(sheetCtx);
+                            } else if (ctx.mounted) {
+                              setSheetState(() {
+                                submitting = false;
+                                err = 'Failed to dispatch alert. Try again.';
+                              });
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.critRed,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    icon: const Icon(Icons.campaign_outlined, size: 18),
+                    label: Text(
+                      submitting ? 'Dispatching...' : 'Dispatch Field Alert',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (mounted) await _fetch();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     final socket = context.watch<SocketProvider>();
     final width = MediaQuery.of(context).size.width;
     final isWide = width >= 720;
@@ -290,13 +529,21 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final allAlerts = _mergedAlerts(socket);
     final activeCount = allAlerts.where((a) => !a.resolved).length;
     final resolvedCount = allAlerts.where((a) => a.resolved).length;
-    final filteredAlerts = allAlerts
-        .where(
-          (a) =>
-              _filter == 'All' ||
-              (_filter == 'Resolved' ? a.resolved : !a.resolved),
-        )
+    final unackedUrgent = allAlerts
+        .where((a) => !a.resolved && !a.acknowledged && a.isUrgentOrCritical)
         .toList();
+    final filteredAlerts = allAlerts.where((a) {
+      return switch (_filter) {
+        'Unacked' => !a.resolved && !a.acknowledged,
+        'Active' => !a.resolved,
+        'Resolved' => a.resolved,
+        _ => true,
+      };
+    }).toList();
+
+    final scopeLabel = auth.isTeamLead
+        ? '${_ghatLabel(auth.userGhatScope)} · ${_serviceLabel(auth.userServiceScope)}'
+        : (auth.userGhatScope != null ? _ghatLabel(auth.userGhatScope) : null);
 
     return RefreshIndicator(
       onRefresh: _fetch,
@@ -304,36 +551,82 @@ class _AlertsScreenState extends State<AlertsScreen> {
         padding: EdgeInsets.all(isWide ? 24 : 16),
         children: [
           _govHeaderBanner(
-            subtitle: 'NEURAL PREDICTION CONSOLE',
-            title: 'Active AI Incident Vectoring & Recommendations',
+            subtitle: auth.isTeamLead
+                ? 'TEAM LEAD FIELD RESPONSE CONSOLE'
+                : 'NEURAL PREDICTION & FIELD DISPATCH CONSOLE',
+            title: auth.isTeamLead
+                ? 'Urgent Ghat & Service Alerts'
+                : 'Active AI Incident Vectoring & Field Alerts',
             isWide: isWide,
-            trailing: TextButton.icon(
-              onPressed: _fetch,
-              icon: const Icon(
-                Icons.refresh,
-                size: 15,
-                color: AppColors.govTeal,
-              ),
-              label: const Text(
-                'Refresh',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.govTeal,
+            trailing: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (scopeLabel != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppColors.govTeal.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.govTeal.withValues(alpha: 0.3)),
+                    ),
+                    child: Text(
+                      scopeLabel,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.govGreen,
+                      ),
+                    ),
+                  ),
+                ElevatedButton.icon(
+                  onPressed: () => _openLogIncidentSheet(context, auth, socket),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.critRed,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    minimumSize: const Size(0, 34),
+                  ),
+                  icon: const Icon(Icons.add_alert, size: 15),
+                  label: const Text(
+                    'Log Incident',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
                 ),
-              ),
+                TextButton.icon(
+                  onPressed: _fetch,
+                  icon: const Icon(
+                    Icons.refresh,
+                    size: 15,
+                    color: AppColors.govTeal,
+                  ),
+                  label: const Text(
+                    'Refresh',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.govTeal,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
+          if (unackedUrgent.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _persistentUrgentBanner(socket, unackedUrgent),
+          ],
           const SizedBox(height: 16),
           if (width >= 640)
             Row(
               children: [
                 Expanded(
                   child: _kpiTile(
-                    label: 'Total Alerts',
-                    value: '${allAlerts.length}',
-                    icon: Icons.notifications_none,
-                    color: AppColors.govGreen,
+                    label: 'Unacknowledged',
+                    value: '${unackedUrgent.length}',
+                    icon: Icons.notification_important_outlined,
+                    color: AppColors.critRed,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -342,7 +635,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     label: 'Active Incidents',
                     value: '$activeCount',
                     icon: Icons.warning_amber_rounded,
-                    color: AppColors.critRed,
+                    color: AppColors.warnOrange,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -360,17 +653,17 @@ class _AlertsScreenState extends State<AlertsScreen> {
             Column(
               children: [
                 _kpiTile(
-                  label: 'Total Alerts',
-                  value: '${allAlerts.length}',
-                  icon: Icons.notifications_none,
-                  color: AppColors.govGreen,
+                  label: 'Unacknowledged',
+                  value: '${unackedUrgent.length}',
+                  icon: Icons.notification_important_outlined,
+                  color: AppColors.critRed,
                 ),
                 const SizedBox(height: 10),
                 _kpiTile(
                   label: 'Active Incidents',
                   value: '$activeCount',
                   icon: Icons.warning_amber_rounded,
-                  color: AppColors.critRed,
+                  color: AppColors.warnOrange,
                 ),
                 const SizedBox(height: 10),
                 _kpiTile(
@@ -413,13 +706,14 @@ class _AlertsScreenState extends State<AlertsScreen> {
                           ),
                         ),
                       ),
-                      segments: const [
-                        ButtonSegment(value: 'All', label: Text('All')),
-                        ButtonSegment(value: 'Active', label: Text('Active')),
+                      segments: [
                         ButtonSegment(
-                          value: 'Resolved',
-                          label: Text('Resolved'),
+                          value: 'Unacked',
+                          label: Text('Unacked (${unackedUrgent.length})'),
                         ),
+                        const ButtonSegment(value: 'Active', label: Text('Active')),
+                        const ButtonSegment(value: 'Resolved', label: Text('Resolved')),
+                        const ButtonSegment(value: 'All', label: Text('All')),
                       ],
                       selected: {_filter},
                       onSelectionChanged: (v) =>
@@ -459,7 +753,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         ),
                         SizedBox(height: 10),
                         Text(
-                          'No active alerts',
+                          'No alerts in this view',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: AppColors.govMuted,
@@ -467,7 +761,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'All ghat sectors are operating within normal parameters.',
+                          'All assigned sectors are operating within normal parameters.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
@@ -486,170 +780,249 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     itemBuilder: (context, i) {
                       final a = filteredAlerts[i];
                       final sevUpper = a.severity.toUpperCase();
-                      final isHigh =
-                          sevUpper == 'CRITICAL' ||
-                          sevUpper == 'HIGH' ||
-                          sevUpper == 'STAMPEDE_RISK';
+                      final isHigh = a.isUrgentOrCritical;
+                      final isEsc = a.isEscalatedNow();
                       final variant = a.resolved
                           ? 'safe'
                           : isHigh
-                          ? 'critical'
-                          : 'busy';
+                              ? 'critical'
+                              : 'busy';
                       final accent = a.resolved
                           ? AppColors.safeGreen
                           : isHigh
-                          ? AppColors.critRed
-                          : AppColors.busyOrange;
-                      final locationLabel =
-                          (a.cameraLocation != null &&
-                              a.cameraLocation!.isNotEmpty)
-                          ? a.cameraLocation!
-                          : (a.cameraName != null && a.cameraName!.isNotEmpty)
-                          ? a.cameraName!
-                          : (a.cameraId.isNotEmpty
-                                ? a.cameraId
-                                : 'Unknown Location');
+                              ? AppColors.critRed
+                              : AppColors.busyOrange;
 
                       return Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.govBorder),
+                          color: !a.resolved && !a.acknowledged && isHigh
+                              ? const Color(0xFFFEF2F2)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: !a.resolved && !a.acknowledged && isHigh
+                                ? const Color(0xFFFCA5A5)
+                                : AppColors.govBorder,
+                          ),
                         ),
                         child: IntrinsicHeight(
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Container(
-                                width: 4,
+                                width: 5,
                                 decoration: BoxDecoration(
                                   color: accent,
                                   borderRadius: const BorderRadius.horizontal(
-                                    left: Radius.circular(6),
+                                    left: Radius.circular(8),
                                   ),
                                 ),
                               ),
                               Expanded(
                                 child: Padding(
                                   padding: const EdgeInsets.all(12),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Wrap(
-                                              spacing: 8,
-                                              runSpacing: 4,
-                                              crossAxisAlignment:
-                                                  WrapCrossAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  a.resolved
-                                                      ? Icons
-                                                            .check_circle_outline
-                                                      : Icons
-                                                            .warning_amber_rounded,
-                                                  size: 15,
-                                                  color: a.resolved
-                                                      ? AppColors
-                                                            .transportEmerald
-                                                      : accent,
-                                                ),
-                                                Text(
-                                                  locationLabel,
-                                                  style: const TextStyle(
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: AppColors.govText,
-                                                  ),
-                                                ),
-                                                _tableRiskBadge(
-                                                  sevUpper,
-                                                  variant,
-                                                ),
-                                              ],
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Icon(
+                                            a.resolved
+                                                ? Icons.check_circle_outline
+                                                : Icons.warning_amber_rounded,
+                                            size: 16,
+                                            color: a.resolved
+                                                ? AppColors.transportEmerald
+                                                : accent,
+                                          ),
+                                          Text(
+                                            a.displayTitle,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.govText,
                                             ),
-                                            const SizedBox(height: 5),
-                                            Text(
-                                              a.message,
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: AppColors.govSecondary,
+                                          ),
+                                          _tableRiskBadge(sevUpper, variant),
+                                          if (a.serviceCategory != null && a.serviceCategory!.isNotEmpty)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white,
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: AppColors.govBorderStrong),
+                                              ),
+                                              child: Text(
+                                                _serviceLabel(a.serviceCategory),
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.govSecondary,
+                                                ),
                                               ),
                                             ),
-                                            const SizedBox(height: 6),
-                                            Row(
-                                              children: [
-                                                const Icon(
-                                                  Icons.access_time,
-                                                  size: 11,
-                                                  color: Color(0xFF94A3B8),
+                                          if (isEsc)
+                                            _tableRiskBadge('ESCALATED', 'critical')
+                                          else if (!a.resolved && !a.acknowledged && isHigh)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFFEF3C7),
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: const Color(0xFFFCD34D)),
+                                              ),
+                                              child: Text(
+                                                'SLA ${_formatCountdown(a.remainingAckSla())}',
+                                                style: GovStyles.tabular(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: const Color(0xFF92400E),
                                                 ),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  _formatTimestamp(a.createdAt),
-                                                  style: const TextStyle(
-                                                    fontSize: 10.5,
-                                                    color: Color(0xFF94A3B8),
-                                                    fontFamily: 'monospace',
-                                                  ),
-                                                ),
-                                              ],
+                                              ),
                                             ),
-                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        a.displayLocation,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.govMuted,
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
-                                      if (!a.resolved)
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.govGreen,
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 8,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                          ),
-                                          onPressed: () =>
-                                              _handleResolve(socket, a),
-                                          child: const Text(
-                                            'Resolve',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        )
-                                      else
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFF0FDF4),
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          child: const Text(
-                                            'RESOLVED',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF15803D),
-                                            ),
-                                          ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        a.message,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.govSecondary,
                                         ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        alignment: WrapAlignment.spaceBetween,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(
+                                                Icons.access_time,
+                                                size: 11,
+                                                color: Color(0xFF94A3B8),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                _formatTimestamp(a.createdAt),
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: Color(0xFF94A3B8),
+                                                  fontFamily: 'monospace',
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 6,
+                                            children: [
+                                              if (a.acknowledged && !a.resolved)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 9,
+                                                    vertical: 5,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFECFDF5),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                                                  ),
+                                                  child: const Text(
+                                                    'ACKNOWLEDGED',
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: Color(0xFF047857),
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (!a.acknowledged && !a.resolved)
+                                                ElevatedButton.icon(
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: AppColors.critRed,
+                                                    foregroundColor: Colors.white,
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 11,
+                                                      vertical: 7,
+                                                    ),
+                                                    minimumSize: const Size(0, 32),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius: BorderRadius.circular(8),
+                                                    ),
+                                                  ),
+                                                  onPressed: () => _handleAcknowledge(socket, a),
+                                                  icon: const Icon(Icons.notifications_off_outlined, size: 14),
+                                                  label: const Text(
+                                                    'Acknowledge',
+                                                    style: TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (!a.resolved)
+                                                ElevatedButton(
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: AppColors.govGreen,
+                                                    foregroundColor: Colors.white,
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 7,
+                                                    ),
+                                                    minimumSize: const Size(0, 32),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius: BorderRadius.circular(8),
+                                                    ),
+                                                  ),
+                                                  onPressed: () => _handleResolve(socket, a),
+                                                  child: const Text(
+                                                    'Resolve',
+                                                    style: TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                )
+                                              else
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 5,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFF0FDF4),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: const Text(
+                                                    'RESOLVED',
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: Color(0xFF15803D),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -661,6 +1034,83 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     },
                   ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _persistentUrgentBanner(SocketProvider socket, List<AlertItem> unacked) {
+    final top = unacked.first;
+    final escalated = top.isEscalatedNow();
+    final rem = top.remainingAckSla();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF991B1B), Color(0xFFDC2626)],
+        ),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [
+          BoxShadow(color: Color(0x33DC2626), blurRadius: 10, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Color(0xFFFDE68A), size: 24),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      escalated
+                          ? 'ESCALATED TO SUPERVISOR • ${unacked.length} UNACKNOWLEDGED'
+                          : 'HIGH ALERT • ACK SLA ${_formatCountdown(rem)} (${unacked.length} PENDING)',
+                      style: GovStyles.tabular(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFFFDE68A),
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${top.displayTitle} — ${top.displayLocation}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          ElevatedButton.icon(
+            onPressed: () => _handleAcknowledge(socket, top),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF991B1B),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            icon: const Icon(Icons.check_circle_outline, size: 16),
+            label: const Text(
+              'ACKNOWLEDGE',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
             ),
           ),
         ],

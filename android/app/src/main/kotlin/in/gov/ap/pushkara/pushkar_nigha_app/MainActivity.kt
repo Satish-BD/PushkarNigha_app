@@ -1,18 +1,33 @@
 package `in`.gov.ap.pushkara.pushkar_nigha_app
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,13 +41,21 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val LOCATION_CHANNEL = "in.gov.ap.pushkara/location"
         private const val VIDEO_CHANNEL = "in.gov.ap.pushkara/video_analyzer"
+        private const val HIGH_ALERT_CHANNEL = "pushkara/high_alert"
+        private const val ALERT_CHANNEL_ID = "pushkara_high_alert"
+        private const val HIGH_ALERT_NOTIF_ID = 9110
+        private const val ALARM_CAP_MS = 45_000L
         private const val REQ_LOCATION = 4091
+        private const val REQ_NOTIFICATIONS = 4092
         private const val FRAME_W = 80
         private const val FRAME_H = 45
     }
 
     private var pendingLocationResult: MethodChannel.Result? = null
+    private var pendingNotifResult: MethodChannel.Result? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var alarmPlayer: MediaPlayer? = null
+    private val stopAlarmCapRunnable = Runnable { stopAlarmAndVibration() }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -74,6 +97,33 @@ class MainActivity : FlutterActivity() {
                     }.start()
                 } else {
                     result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, HIGH_ALERT_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "requestPermissions" -> {
+                        requestHighAlertPermissions(result)
+                    }
+                    "openFullScreenIntentSettings" -> {
+                        openFullScreenIntentSettings()
+                        result.success(true)
+                    }
+                    "showHighAlert" -> {
+                        val title = call.argument<String>("title") ?: "URGENT GHAT ALERT"
+                        val body = call.argument<String>("body") ?: "Immediate response required."
+                        val ghat = call.argument<String>("ghat") ?: ""
+                        val playAlarm = call.argument<Boolean>("playAlarm") ?: true
+                        val vibrate = call.argument<Boolean>("vibrate") ?: true
+                        triggerNativeHighAlert(title, body, ghat, playAlarm, vibrate)
+                        result.success(true)
+                    }
+                    "stopAlert" -> {
+                        stopNativeHighAlert()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
                 }
             }
     }
@@ -120,7 +170,207 @@ class MainActivity : FlutterActivity() {
                     "Location permission was denied. Allow location access in app settings."
                 )
             }
+        } else if (requestCode == REQ_NOTIFICATIONS) {
+            val res = pendingNotifResult
+            pendingNotifResult = null
+            res?.success(currentHighAlertPermissionState())
         }
+    }
+
+    override fun onDestroy() {
+        stopAlarmAndVibration()
+        super.onDestroy()
+    }
+
+    private fun hasNotificationPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    private fun canUseFullScreenIntentCompat(): Boolean {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return true
+        return if (Build.VERSION.SDK_INT >= 34) {
+            nm.canUseFullScreenIntent()
+        } else {
+            true
+        }
+    }
+
+    private fun currentHighAlertPermissionState(): Map<String, Boolean> {
+        return mapOf(
+            "notifications" to hasNotificationPermission(),
+            "fullScreenIntent" to canUseFullScreenIntentCompat()
+        )
+    }
+
+    private fun requestHighAlertPermissions(result: MethodChannel.Result) {
+        ensureHighAlertChannel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission()) {
+            if (pendingNotifResult != null) {
+                result.success(currentHighAlertPermissionState())
+                return
+            }
+            pendingNotifResult = result
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQ_NOTIFICATIONS
+            )
+            return
+        }
+        result.success(currentHighAlertPermissionState())
+    }
+
+    private fun openFullScreenIntentSettings() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            runCatching {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:$packageName")
+                )
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+            }
+        }
+    }
+
+    private fun ensureHighAlertChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val channel = NotificationChannel(
+            ALERT_CHANNEL_ID,
+            "Pushkara High-Alert Incidents",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Urgent field incident alarms requiring immediate Team Lead acknowledgement."
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 600L, 250L, 600L, 250L, 800L)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setBypassDnd(true)
+            setSound(alarmUri, audioAttrs)
+        }
+        nm.createNotificationChannel(channel)
+    }
+
+    private fun triggerNativeHighAlert(
+        title: String,
+        body: String,
+        ghat: String,
+        playAlarm: Boolean,
+        vibrate: Boolean
+    ) {
+        ensureHighAlertChannel()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val pendingIntent = PendingIntent.getActivity(this, HIGH_ALERT_NOTIF_ID, launchIntent, pendingFlags)
+
+        if (nm != null && hasNotificationPermission()) {
+            val notifTitle = if (ghat.isNotBlank()) "URGENT • $ghat" else title
+            val notifBody = if (ghat.isNotBlank()) "$title — $body" else body
+            val builder = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+                .setSmallIcon(applicationInfo.icon)
+                .setContentTitle(notifTitle)
+                .setContentText(notifBody)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(notifBody))
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(pendingIntent)
+                .setFullScreenIntent(pendingIntent, true)
+                .setColor(Color.parseColor("#DC2626"))
+            runCatching { nm.notify(HIGH_ALERT_NOTIF_ID, builder.build()) }
+        }
+
+        if (playAlarm) startAlarmSound()
+        if (vibrate) startAlarmVibration()
+        mainHandler.removeCallbacks(stopAlarmCapRunnable)
+        mainHandler.postDelayed(stopAlarmCapRunnable, ALARM_CAP_MS)
+    }
+
+    private fun startAlarmSound() {
+        stopAlarmSoundOnly()
+        val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: return
+        runCatching {
+            val player = MediaPlayer()
+            player.setDataSource(this, alarmUri)
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            player.isLooping = true
+            player.prepare()
+            player.start()
+            alarmPlayer = player
+        }
+    }
+
+    private fun stopAlarmSoundOnly() {
+        val player = alarmPlayer
+        alarmPlayer = null
+        if (player != null) {
+            runCatching {
+                if (player.isPlaying) player.stop()
+                player.reset()
+                player.release()
+            }
+        }
+    }
+
+    private fun getVibratorCompat(): Vibrator? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            vm?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    }
+
+    private fun startAlarmVibration() {
+        val vib = getVibratorCompat() ?: return
+        if (!vib.hasVibrator()) return
+        val pattern = longArrayOf(0L, 600L, 250L, 600L, 250L, 800L)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vib.vibrate(VibrationEffect.createWaveform(pattern, 0))
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(pattern, 0)
+            }
+        }
+    }
+
+    private fun stopAlarmAndVibration() {
+        mainHandler.removeCallbacks(stopAlarmCapRunnable)
+        stopAlarmSoundOnly()
+        runCatching { getVibratorCompat()?.cancel() }
+    }
+
+    private fun stopNativeHighAlert() {
+        stopAlarmAndVibration()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        runCatching { nm?.cancel(HIGH_ALERT_NOTIF_ID) }
     }
 
     @Suppress("MissingPermission")

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
 import '../models/ghat_data.dart';
+import '../models/service_data.dart';
 import '../models/telemetry_models.dart';
+import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 
 class UsersScreen extends StatefulWidget {
@@ -30,6 +34,7 @@ class _UsersScreenState extends State<UsersScreen> {
   String? _role;
   String? _district;
   String? _ghatId;
+  String? _service;
 
   @override
   void initState() {
@@ -54,13 +59,6 @@ class _UsersScreenState extends State<UsersScreen> {
     final entered = _emailCtrl.text.trim().toLowerCase();
     if (entered.isEmpty) return false;
     return _users.any((u) => u.email.trim().toLowerCase() == entered);
-  }
-
-  List<GhatData> get _districtGhats {
-    if (_district == null || _district!.isEmpty || _district == 'All Districts') {
-      return kMonitoredGhats;
-    }
-    return kMonitoredGhats.where((g) => g.district == _district).toList();
   }
 
   void _showNotification(String message, {String type = 'success'}) {
@@ -92,6 +90,18 @@ class _UsersScreenState extends State<UsersScreen> {
   }
 
   Future<void> _createUser() async {
+    final auth = context.read<AuthProvider>();
+    final isSupervisor = auth.isSupervisor;
+    final effectiveRole = isSupervisor ? 'team_lead' : _role;
+    final effectiveDistrict = isSupervisor
+        ? (auth.user?.assignedDistrict?.isNotEmpty == true
+            ? auth.user!.assignedDistrict!
+            : 'East Godavari')
+        : _district;
+    final effectiveGhat = (isSupervisor && auth.userGhatScope != null)
+        ? auth.userGhatScope!
+        : _ghatId;
+
     final name = _nameCtrl.text.trim();
     final email = _emailCtrl.text.trim();
     if (name.isEmpty || email.isEmpty) {
@@ -102,8 +112,12 @@ class _UsersScreenState extends State<UsersScreen> {
       _showNotification('Already email exists. Please use another email.', type: 'error');
       return;
     }
-    if (_role == null || _district == null || _ghatId == null) {
+    if (effectiveRole == null || effectiveDistrict == null || effectiveGhat == null) {
       _showNotification('Please select Role, District, and Ghat.', type: 'error');
+      return;
+    }
+    if (effectiveRole == 'team_lead' && (_service == null || _service!.isEmpty)) {
+      _showNotification('Please select an Assigned Service for the Team Lead.', type: 'error');
       return;
     }
 
@@ -112,19 +126,27 @@ class _UsersScreenState extends State<UsersScreen> {
       final res = await _api.post('/api/users/create', data: {
         'name': name,
         'email': email,
-        'role': _role,
+        'role': effectiveRole,
         'password': 'password123',
         'approved': true,
-        'district': _role == 'admin' ? 'All Districts' : _district,
-        'ghatId': _role == 'admin' ? 'all' : _ghatId,
+        'district': effectiveRole == 'admin' ? 'All Districts' : effectiveDistrict,
+        'ghatId': effectiveRole == 'admin' ? 'all' : effectiveGhat,
+        'assignedService': effectiveRole == 'team_lead' ? _service : 'all',
+        'serviceCategory': effectiveRole == 'team_lead' ? _service : 'all',
       });
       if (!mounted) return;
       final ok = res['user'] != null || res['_statusCode'] == 200 || res['_statusCode'] == 201;
       if (ok && res['error'] == null) {
+        final emailSent = res['emailSent'] != false;
+        final tempPw = res['tempPassword']?.toString();
         _showNotification(
           res['message']?.toString() ?? 'User created successfully',
-          type: 'success',
+          type: emailSent ? 'success' : 'warning',
         );
+        if (!emailSent && tempPw != null && tempPw.isNotEmpty) {
+          await _showTempPasswordDialog(name, email, tempPw);
+        }
+        if (!mounted) return;
         setState(() {
           _showCreate = false;
           _nameCtrl.clear();
@@ -132,6 +154,7 @@ class _UsersScreenState extends State<UsersScreen> {
           _role = null;
           _district = null;
           _ghatId = null;
+          _service = null;
         });
         await _fetchUsers();
       } else {
@@ -149,23 +172,63 @@ class _UsersScreenState extends State<UsersScreen> {
     }
   }
 
+  Future<void> _showTempPasswordDialog(String name, String email, String tempPw) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('One-Time Credentials (Email Not Sent)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Share these login credentials with $name ($email):'),
+            const SizedBox(height: 10),
+            SelectableText(
+              'Email: $email\nTemp Password: $tempPw',
+              style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: tempPw));
+              Navigator.pop(ctx);
+            },
+            child: const Text('Copy Password'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _editUser(AppUser u) async {
-    var role = u.role.isEmpty ? 'supervisor' : u.role.toLowerCase();
+    final auth = context.read<AuthProvider>();
+    final isSupervisor = auth.isSupervisor;
+    var role = u.role.isEmpty ? 'operator' : u.role.toLowerCase();
     var district = (u.assignedDistrict == null || u.assignedDistrict!.isEmpty)
         ? 'East Godavari'
         : u.assignedDistrict!;
     var ghatId = (u.assignedGhat == null || u.assignedGhat!.isEmpty)
         ? 'ghat-pushkar'
         : u.assignedGhat!;
+    var assignedService = (u.assignedService != null &&
+            kServiceCategories.any((c) => c.id == u.assignedService))
+        ? u.assignedService!
+        : kServiceCategories.first.id;
 
     if (role == 'admin') {
       district = 'All Districts';
       ghatId = 'all';
     }
 
-    final knownRoles = {'supervisor', 'admin', 'operator', 'police', 'analytics'};
+    final knownRoles = {'supervisor', 'admin', 'operator', 'team_lead', 'police', 'analytics'};
     if (!knownRoles.contains(role)) {
-      role = 'supervisor';
+      role = 'operator';
     }
 
     final knownDistricts = {'All Districts', ...kDistricts};
@@ -215,34 +278,39 @@ class _UsersScreenState extends State<UsersScreen> {
                       const SizedBox(height: 16),
                       _fieldLabel('ROLE'),
                       const SizedBox(height: 6),
-                        DropdownButtonFormField<String>(
+                      DropdownButtonFormField<String>(
                         key: ValueKey('edit-role-$role'),
                         initialValue: role,
                         isExpanded: true,
                         decoration: _inputDeco(),
                         items: [
-                          const DropdownMenuItem(value: 'supervisor', child: Text('Command Supervisor')),
-                          const DropdownMenuItem(value: 'admin', child: Text('System Admin')),
-                          if (role == 'operator')
-                            const DropdownMenuItem(value: 'operator', child: Text('ICCC Operator')),
+                          const DropdownMenuItem(value: 'team_lead', child: Text('Service Team Lead')),
+                          if (!isSupervisor) ...[
+                            const DropdownMenuItem(value: 'operator', child: Text('Command Supervisor')),
+                            const DropdownMenuItem(value: 'admin', child: Text('System Admin')),
+                          ],
+                          if (role == 'supervisor')
+                            const DropdownMenuItem(value: 'supervisor', child: Text('Command Supervisor (Legacy)')),
                           if (role == 'police')
                             const DropdownMenuItem(value: 'police', child: Text('Police Officer')),
                           if (role == 'analytics')
                             const DropdownMenuItem(value: 'analytics', child: Text('Analytics Team')),
                         ],
-                        onChanged: (v) => setDialogState(() {
-                          role = v ?? role;
-                          if (role == 'admin') {
-                            district = 'All Districts';
-                            ghatId = 'all';
-                          } else {
-                            if (district == 'All Districts') district = 'East Godavari';
-                            if (ghatId == 'all') {
-                              final match = kMonitoredGhats.where((g) => g.district == district);
-                              ghatId = match.isNotEmpty ? match.first.id : 'ghat-pushkar';
-                            }
-                          }
-                        }),
+                        onChanged: isSupervisor
+                            ? null
+                            : (v) => setDialogState(() {
+                                  role = v ?? role;
+                                  if (role == 'admin') {
+                                    district = 'All Districts';
+                                    ghatId = 'all';
+                                  } else {
+                                    if (district == 'All Districts') district = 'East Godavari';
+                                    if (ghatId == 'all') {
+                                      final match = kMonitoredGhats.where((g) => g.district == district);
+                                      ghatId = match.isNotEmpty ? match.first.id : 'ghat-pushkar';
+                                    }
+                                  }
+                                }),
                       ),
                       const SizedBox(height: 12),
                       _fieldLabel('DISTRICT'),
@@ -258,7 +326,7 @@ class _UsersScreenState extends State<UsersScreen> {
                           DropdownMenuItem(value: 'West Godavari', child: Text('West Godavari')),
                           DropdownMenuItem(value: 'Khammam', child: Text('Khammam')),
                         ],
-                        onChanged: role == 'admin'
+                        onChanged: (role == 'admin' || isSupervisor)
                             ? null
                             : (v) => setDialogState(() {
                                   district = v ?? 'East Godavari';
@@ -285,10 +353,25 @@ class _UsersScreenState extends State<UsersScreen> {
                             (g) => DropdownMenuItem(value: g.id, child: Text(g.name)),
                           ),
                         ],
-                        onChanged: role == 'admin'
+                        onChanged: (role == 'admin' || (isSupervisor && auth.userGhatScope != null))
                             ? null
                             : (v) => setDialogState(() => ghatId = v ?? ghatId),
                       ),
+                      if (role == 'team_lead') ...[
+                        const SizedBox(height: 12),
+                        _fieldLabel('ASSIGNED SERVICE'),
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<String>(
+                          key: ValueKey('edit-service-$assignedService'),
+                          initialValue: assignedService,
+                          isExpanded: true,
+                          decoration: _inputDeco(),
+                          items: kServiceCategories
+                              .map((c) => DropdownMenuItem(value: c.id, child: Text(c.label)))
+                              .toList(),
+                          onChanged: (v) => setDialogState(() => assignedService = v ?? assignedService),
+                        ),
+                      ],
                       const SizedBox(height: 18),
                       Wrap(
                         alignment: WrapAlignment.end,
@@ -317,6 +400,7 @@ class _UsersScreenState extends State<UsersScreen> {
                                   'role': role,
                                   'assignedDistrict': role == 'admin' ? 'All Districts' : district,
                                   'assignedGhat': role == 'admin' ? 'all' : ghatId,
+                                  'assignedService': role == 'team_lead' ? assignedService : 'all',
                                 });
                                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                                 if (!mounted) return;
@@ -397,8 +481,14 @@ class _UsersScreenState extends State<UsersScreen> {
         ok
             ? (res['message']?.toString() ?? 'Action $label successful.')
             : (res['error']?.toString() ?? 'Failed to perform $label.'),
-        type: ok ? 'success' : 'error',
+        type: ok ? (res['emailSent'] == false ? 'warning' : 'success') : 'error',
       );
+      if (ok && res['emailSent'] == false && res['tempPassword'] != null) {
+        final tempPw = res['tempPassword'].toString();
+        if (tempPw.isNotEmpty) {
+          await _showTempPasswordDialog('User', label, tempPw);
+        }
+      }
       if (ok && refetch) {
         await _fetchUsers();
       }
@@ -456,23 +546,33 @@ class _UsersScreenState extends State<UsersScreen> {
     );
   }
 
+  String _serviceLabel(String? svc) {
+    if (svc == null || svc.isEmpty || svc == 'all') return 'All Services';
+    return kServiceCategories
+            .where((c) => c.id == svc)
+            .map((c) => c.shortLabel)
+            .firstOrNull ??
+        svc;
+  }
+
   Widget _buildHeaderCard(bool isWide) {
-    final titleBlock = const Column(
+    final isSupervisor = context.watch<AuthProvider>().isSupervisor;
+    final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'COMMAND SUPERVISOR MANAGEMENT',
-          style: TextStyle(
+          isSupervisor ? 'GHAT TEAM LEAD MANAGEMENT' : 'COMMAND SUPERVISOR MANAGEMENT',
+          style: const TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w800,
             color: AppColors.govGreen,
             letterSpacing: 1.4,
           ),
         ),
-        SizedBox(height: 2),
+        const SizedBox(height: 2),
         Text(
-          'User Management & Access Control',
-          style: TextStyle(
+          isSupervisor ? 'Field Team Leads & Service Coverage' : 'User Management & Access Control',
+          style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
             color: AppColors.govText,
@@ -508,7 +608,7 @@ class _UsersScreenState extends State<UsersScreen> {
                 Icon(_showCreate ? Icons.close : Icons.person_add_alt_1, size: 16, color: Colors.white),
                 const SizedBox(width: 8),
                 Text(
-                  _showCreate ? 'Close Form' : 'Add User',
+                  _showCreate ? 'Close Form' : (isSupervisor ? 'Add Team Lead' : 'Add User'),
                   style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
                 ),
               ],
@@ -672,6 +772,8 @@ class _UsersScreenState extends State<UsersScreen> {
   }
 
   Widget _buildCreateFormCard(double width) {
+    final auth = context.watch<AuthProvider>();
+    final isSupervisor = auth.isSupervisor;
     final twoCol = width >= 640;
 
     final nameField = Column(
@@ -681,7 +783,7 @@ class _UsersScreenState extends State<UsersScreen> {
         const SizedBox(height: 6),
         TextField(
           controller: _nameCtrl,
-          decoration: _inputDeco(hint: 'Operator name'),
+          decoration: _inputDeco(hint: isSupervisor ? 'Team Lead name' : 'Operator name'),
         ),
       ],
     );
@@ -718,19 +820,29 @@ class _UsersScreenState extends State<UsersScreen> {
       ],
     );
 
-    final validRoles = {'supervisor', 'admin'};
-    final safeRole = validRoles.contains(_role) ? _role : null;
+    final validRoles = {'operator', 'team_lead', 'admin', 'supervisor'};
+    final safeRole = isSupervisor
+        ? 'team_lead'
+        : (validRoles.contains(_role) ? _role : null);
     final validDistricts = {'All Districts', ...kDistricts};
-    final safeDistrict = validDistricts.contains(_district) ? _district : null;
+    final supDistrict = auth.user?.assignedDistrict;
+    final safeDistrict = isSupervisor
+        ? (validDistricts.contains(supDistrict) ? supDistrict : 'East Godavari')
+        : (validDistricts.contains(_district) ? _district : null);
+    final availableGhats = (safeDistrict == null || safeDistrict == 'All Districts')
+        ? kMonitoredGhats
+        : kMonitoredGhats.where((g) => g.district == safeDistrict).toList();
     final ghatItems = <DropdownMenuItem<String>>[
       if (safeRole == 'admin' || safeDistrict == 'All Districts')
         const DropdownMenuItem(value: 'all', child: Text('All Ghats')),
-      ..._districtGhats.map(
+      ...availableGhats.map(
         (g) => DropdownMenuItem(value: g.id, child: Text(g.name)),
       ),
     ];
     final validGhatIds = ghatItems.map((e) => e.value).whereType<String>().toSet();
-    final safeGhatId = validGhatIds.contains(_ghatId) ? _ghatId : null;
+    final rawGhat = (isSupervisor && auth.userGhatScope != null) ? auth.userGhatScope : _ghatId;
+    final safeGhatId = validGhatIds.contains(rawGhat) ? rawGhat : null;
+    final safeService = kServiceCategories.any((c) => c.id == _service) ? _service : null;
 
     final roleField = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -744,22 +856,27 @@ class _UsersScreenState extends State<UsersScreen> {
           hint: const Text('Select Option', style: TextStyle(fontSize: 13)),
           decoration: _inputDeco(),
           items: const [
-            DropdownMenuItem(value: 'supervisor', child: Text('Command Supervisor')),
+            DropdownMenuItem(value: 'team_lead', child: Text('Service Team Lead')),
+            DropdownMenuItem(value: 'operator', child: Text('Command Supervisor')),
             DropdownMenuItem(value: 'admin', child: Text('System Admin')),
           ],
-          onChanged: (v) {
-            if (v == null) return;
-            setState(() {
-              _role = v;
-              if (v == 'admin') {
-                _district = 'All Districts';
-                _ghatId = 'all';
-              } else {
-                if (_district == 'All Districts') _district = null;
-                if (_ghatId == 'all') _ghatId = null;
-              }
-            });
-          },
+          onChanged: isSupervisor
+              ? null
+              : (v) {
+                  if (v == null) return;
+                  setState(() {
+                    _role = v;
+                    if (v == 'admin') {
+                      _district = 'All Districts';
+                      _ghatId = 'all';
+                      _service = null;
+                    } else {
+                      if (_district == 'All Districts') _district = null;
+                      if (_ghatId == 'all') _ghatId = null;
+                      if (v != 'team_lead') _service = null;
+                    }
+                  });
+                },
         ),
       ],
     );
@@ -781,7 +898,7 @@ class _UsersScreenState extends State<UsersScreen> {
             DropdownMenuItem(value: 'West Godavari', child: Text('West Godavari')),
             DropdownMenuItem(value: 'Khammam', child: Text('Khammam')),
           ],
-          onChanged: safeRole == 'admin'
+          onChanged: (safeRole == 'admin' || isSupervisor)
               ? null
               : (v) => setState(() {
                     _district = v;
@@ -803,9 +920,28 @@ class _UsersScreenState extends State<UsersScreen> {
           hint: const Text('Select Option', style: TextStyle(fontSize: 13)),
           decoration: _inputDeco(),
           items: ghatItems,
-          onChanged: (safeRole == 'admin' || safeDistrict == null)
+          onChanged: (safeRole == 'admin' || safeDistrict == null || (isSupervisor && auth.userGhatScope != null))
               ? null
               : (v) => setState(() => _ghatId = v),
+        ),
+      ],
+    );
+
+    final serviceField = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel('ASSIGNED SERVICE'),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          key: ValueKey('create-service-$safeService'),
+          initialValue: safeService,
+          isExpanded: true,
+          hint: const Text('Select Service Category', style: TextStyle(fontSize: 13)),
+          decoration: _inputDeco(),
+          items: kServiceCategories
+              .map((c) => DropdownMenuItem(value: c.id, child: Text(c.label)))
+              .toList(),
+          onChanged: (v) => setState(() => _service = v),
         ),
       ],
     );
@@ -816,9 +952,9 @@ class _UsersScreenState extends State<UsersScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Add New Operator',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.govText),
+          Text(
+            isSupervisor ? 'Add Ghat Service Team Lead' : 'Add New Operator',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.govText),
           ),
           const SizedBox(height: 14),
           if (twoCol) ...[
@@ -844,7 +980,7 @@ class _UsersScreenState extends State<UsersScreen> {
               children: [
                 Expanded(child: ghatField),
                 const SizedBox(width: 14),
-                const Expanded(child: SizedBox.shrink()),
+                Expanded(child: safeRole == 'team_lead' ? serviceField : const SizedBox.shrink()),
               ],
             ),
           ] else ...[
@@ -857,6 +993,10 @@ class _UsersScreenState extends State<UsersScreen> {
             districtField,
             const SizedBox(height: 12),
             ghatField,
+            if (safeRole == 'team_lead') ...[
+              const SizedBox(height: 12),
+              serviceField,
+            ],
           ],
           const SizedBox(height: 16),
           Wrap(
@@ -872,7 +1012,7 @@ class _UsersScreenState extends State<UsersScreen> {
                 ),
                 onPressed: (_submitting || _emailAlreadyExists) ? null : _createUser,
                 child: Text(
-                  _submitting ? 'Adding...' : 'Add Operator',
+                  _submitting ? 'Adding...' : (isSupervisor ? 'Add Team Lead' : 'Add Operator'),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
@@ -997,6 +1137,7 @@ class _UsersScreenState extends State<UsersScreen> {
           DataColumn(label: _TableHeader('NAME')),
           DataColumn(label: _TableHeader('EMAIL')),
           DataColumn(label: _TableHeader('ROLE')),
+          DataColumn(label: _TableHeader('SERVICE')),
           DataColumn(label: _TableHeader('DISTRICT')),
           DataColumn(label: _TableHeader('GHAT')),
           DataColumn(label: _TableHeader('STATUS')),
@@ -1033,6 +1174,12 @@ class _UsersScreenState extends State<UsersScreen> {
                 ),
               ),
               DataCell(_roleBadge(u.role)),
+              DataCell(
+                Text(
+                  u.isTeamLead ? _serviceLabel(u.assignedService) : 'All',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.govSecondary),
+                ),
+              ),
               DataCell(
                 Text(
                   u.assignedDistrict ?? 'All Districts',
@@ -1152,7 +1299,7 @@ class _UsersScreenState extends State<UsersScreen> {
                       border: Border.all(color: AppColors.govBorder),
                     ),
                     child: Text(
-                      '${u.assignedDistrict ?? 'All Districts'} · ${_ghatNameById(u.assignedGhat, u.role)}',
+                      '${u.assignedDistrict ?? 'All Districts'} · ${_ghatNameById(u.assignedGhat, u.role)}${u.isTeamLead ? ' · ${_serviceLabel(u.assignedService)}' : ''}',
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.govSecondary),
                     ),
                   ),
@@ -1276,13 +1423,24 @@ class _UsersScreenState extends State<UsersScreen> {
   Widget _roleBadge(String role) {
     final lower = role.toLowerCase();
     final isAdmin = lower == 'admin';
-    final bg = isAdmin ? const Color(0xFFF97316) : AppColors.safeGreen;
-    final border = isAdmin ? AppColors.busyOrange : AppColors.transportEmerald;
+    final isTeamLead = lower == 'team_lead';
+    final bg = isAdmin
+        ? const Color(0xFFF97316)
+        : isTeamLead
+            ? AppColors.indigoOperator
+            : AppColors.safeGreen;
+    final border = isAdmin
+        ? AppColors.busyOrange
+        : isTeamLead
+            ? AppColors.indigoOperator
+            : AppColors.transportEmerald;
     final label = isAdmin
         ? 'ADMIN'
-        : lower == 'supervisor'
-            ? 'SUPERVISOR'
-            : role.toUpperCase();
+        : isTeamLead
+            ? 'TEAM LEAD'
+            : (lower == 'supervisor' || lower == 'operator')
+                ? 'SUPERVISOR'
+                : role.toUpperCase();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1294,7 +1452,15 @@ class _UsersScreenState extends State<UsersScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(isAdmin ? Icons.shield_outlined : Icons.visibility_outlined, size: 11, color: Colors.white),
+          Icon(
+            isAdmin
+                ? Icons.shield_outlined
+                : isTeamLead
+                    ? Icons.engineering_outlined
+                    : Icons.visibility_outlined,
+            size: 11,
+            color: Colors.white,
+          ),
           const SizedBox(width: 4),
           Text(
             label,

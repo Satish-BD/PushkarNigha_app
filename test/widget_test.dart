@@ -343,6 +343,12 @@ class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   String? get error => _error;
   @override
   bool get isAdmin => _userState?.isAdmin ?? false;
+  @override
+  bool get isTeamLead => _userState?.isTeamLead ?? false;
+  @override
+  bool get isSupervisor => _userState?.isSupervisor ?? false;
+  @override
+  bool get canManageTeamLeads => _userState?.canManageTeamLeads ?? false;
 
   @override
   String? get userGhatScope {
@@ -350,6 +356,16 @@ class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
     final ghat = _userState!.assignedGhat?.trim();
     if (ghat == null || ghat.isEmpty || ghat.toLowerCase() == 'all') return null;
     return ghat;
+  }
+
+  @override
+  String? get userServiceScope {
+    if (_userState == null || _userState!.isAdmin || _userState!.isSupervisor) {
+      return null;
+    }
+    final svc = _userState!.assignedService?.trim();
+    if (svc == null || svc.isEmpty || svc.toLowerCase() == 'all') return null;
+    return svc;
   }
 
   @override
@@ -411,16 +427,32 @@ class _FakeSocketProvider extends ChangeNotifier implements SocketProvider {
         ),
       ];
   @override
+  bool get isTeamLeadMode => false;
+  @override
+  List<AlertItem> get unacknowledgedUrgentAlerts => const [];
+  @override
   int get serviceVersion => 0;
   @override
   int get parkingVersion => 0;
 
   @override
-  void connect() {}
+  void connect({bool isTeamLead = false}) {}
   @override
   Future<void> fetchData() async {}
   @override
+  Future<bool> acknowledgeAlert(String id) async => true;
+  @override
   Future<bool> resolveAlert(String id) async => true;
+  @override
+  Future<bool> createFieldAlert({
+    required String title,
+    required String message,
+    required String priority,
+    String? location,
+    String? ghatId,
+    String? serviceCategory,
+  }) async =>
+      true;
   @override
   void clearEscalations() => notifyListeners();
   @override

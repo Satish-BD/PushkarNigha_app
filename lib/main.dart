@@ -8,6 +8,7 @@ import 'screens/monitoring_screen.dart';
 import 'screens/overview_screen.dart';
 import 'screens/reporting_screen.dart';
 import 'screens/services_screen.dart';
+import 'screens/telemetry_screens.dart';
 import 'screens/users_screen.dart';
 import 'widgets/app_shell.dart';
 
@@ -51,17 +52,23 @@ class _RootGateState extends State<_RootGate> {
   String? _lastAuthUserKey;
   bool _socketStarted = false;
 
-  bool _isAllowedRoute(AppRoute route, bool isAdmin) {
-    if (isAdmin) {
+  bool _isAllowedRoute(AppRoute route, AuthProvider auth) {
+    if (auth.isAdmin) {
       return route == AppRoute.overview ||
           route == AppRoute.monitoring ||
           route == AppRoute.services ||
           route == AppRoute.reporting ||
+          route == AppRoute.alerts ||
           route == AppRoute.users;
+    }
+    if (auth.isTeamLead) {
+      return route == AppRoute.alerts;
     }
     return route == AppRoute.monitoring ||
         route == AppRoute.services ||
-        route == AppRoute.reporting;
+        route == AppRoute.reporting ||
+        route == AppRoute.alerts ||
+        route == AppRoute.users;
   }
 
   @override
@@ -132,16 +139,21 @@ class _RootGateState extends State<_RootGate> {
       return const LoginScreen();
     }
 
-    // Matches WEB (app/login/page.tsx + components/LayoutShell.jsx + components/Sidebar.jsx):
-    // Admin lands on Overview (accesses overview, monitoring, services, reporting, users);
-    // Operator/Supervisor lands on Monitoring (can only access monitoring, services, reporting).
+    if (auth.isTeamLead && auth.requirePasswordChange) {
+      return const ChangePasswordScreen();
+    }
+
+    // Admin lands on Overview; Team Lead lands on Alerts (locked);
+    // Supervisor/Operator lands on Monitoring.
     final currentUserKey = '${auth.user?.id ?? ''}|${auth.user?.role ?? ''}';
     final userChanged = _lastAuthUserKey != currentUserKey;
-    final defaultRoute = auth.isAdmin ? AppRoute.overview : AppRoute.monitoring;
+    final defaultRoute = auth.isAdmin
+        ? AppRoute.overview
+        : (auth.isTeamLead ? AppRoute.alerts : AppRoute.monitoring);
     final candidateRoute = (_route == null || userChanged) ? defaultRoute : _route!;
-    final effectiveRoute = _isAllowedRoute(candidateRoute, auth.isAdmin)
+    final effectiveRoute = _isAllowedRoute(candidateRoute, auth)
         ? candidateRoute
-        : AppRoute.monitoring;
+        : defaultRoute;
 
     if (userChanged) {
       _lastAuthUserKey = currentUserKey;
@@ -149,11 +161,12 @@ class _RootGateState extends State<_RootGate> {
     }
     _route = effectiveRoute;
 
-    if (!_socketStarted) {
+    final socketProvider = context.read<SocketProvider>();
+    if (!_socketStarted || userChanged || socketProvider.isTeamLeadMode != auth.isTeamLead) {
       _socketStarted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        context.read<SocketProvider>().connect();
+        context.read<SocketProvider>().connect(isTeamLead: auth.isTeamLead);
       });
     }
 
@@ -161,9 +174,9 @@ class _RootGateState extends State<_RootGate> {
       currentRoute: effectiveRoute,
       selectedServiceCategory: _serviceCategory,
       onNavigate: (r, {serviceCategory}) {
-        if (!_isAllowedRoute(r, auth.isAdmin)) {
+        if (!_isAllowedRoute(r, auth)) {
           setState(() {
-            _route = AppRoute.monitoring;
+            _route = defaultRoute;
             _serviceCategory = null;
           });
           return;
@@ -194,6 +207,8 @@ class _RootGateState extends State<_RootGate> {
         return ServicesScreen(initialCategory: _serviceCategory);
       case AppRoute.reporting:
         return const ReportingScreen();
+      case AppRoute.alerts:
+        return const AlertsScreen();
       case AppRoute.users:
         return const UsersScreen();
     }
