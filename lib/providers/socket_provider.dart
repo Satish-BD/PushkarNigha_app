@@ -45,84 +45,91 @@ class SocketProvider extends ChangeNotifier {
   int get serviceVersion => _serviceVersion;
   int get parkingVersion => _parkingVersion;
 
+  bool _isServerlessUrl(String url) => url.contains('.vercel.app');
+
   void connect() {
     disconnect();
     final url = _api.baseUrl;
-    _socket = IO.io(
-      url,
-      IO.OptionBuilder()
-          .setTransports(['websocket', 'polling'])
-          .enableAutoConnect()
-          .enableReconnection()
-          .build(),
-    );
+    if (!_isServerlessUrl(url)) {
+      _socket = IO.io(
+        url,
+        IO.OptionBuilder()
+            .setTransports(['websocket', 'polling'])
+            .enableAutoConnect()
+            .enableReconnection()
+            .build(),
+      );
 
-    _socket!.onConnect((_) {
-      _connected = true;
-      notifyListeners();
-      fetchData();
-    });
-
-    _socket!.onDisconnect((_) {
-      _connected = false;
-      notifyListeners();
-    });
-
-    _socket!.on('analytics_update', (data) {
-      fetchData();
-    });
-
-    _socket!.on('alert_trigger', (data) {
-      if (data is Map<String, dynamic>) {
-        _alerts = [AlertItem.fromJson(data), ..._alerts];
+      _socket!.onConnect((_) {
+        _connected = true;
         notifyListeners();
-      } else {
         fetchData();
-      }
-    });
+      });
 
-    _socket!.on('alert_resolved', (data) {
-      final resolvedId = (data is Map) ? data['id']?.toString() : null;
-      if (resolvedId != null) {
-        _alerts.removeWhere((a) => a.id == resolvedId);
+      _socket!.onDisconnect((_) {
+        _connected = false;
         notifyListeners();
-      } else {
+      });
+
+      _socket!.on('analytics_update', (data) {
         fetchData();
-      }
-    });
+      });
 
-    _socket!.on('services_updated', (_) {
-      _serviceVersion++;
-      notifyListeners();
-    });
+      _socket!.on('alert_trigger', (data) {
+        if (data is Map<String, dynamic>) {
+          _alerts = [AlertItem.fromJson(data), ..._alerts];
+          notifyListeners();
+        } else {
+          fetchData();
+        }
+      });
 
-    _socket!.on('parking_updated', (_) {
-      _parkingVersion++;
-      notifyListeners();
-    });
+      _socket!.on('alert_resolved', (data) {
+        final resolvedId = (data is Map) ? data['id']?.toString() : null;
+        if (resolvedId != null) {
+          _alerts.removeWhere((a) => a.id == resolvedId);
+          notifyListeners();
+        } else {
+          fetchData();
+        }
+      });
 
-    _socket!.on('service_escalation', (data) {
-      if (data is Map) {
-        _escalations.insert(
-          0,
-          EscalationNotification(
-            id: data['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
-            title: data['title']?.toString() ?? 'Urgent Service Escalation',
-            ghatName: data['ghatName']?.toString() ?? 'Ghat Sector',
-            category: data['category']?.toString() ?? 'service',
-            priority: data['priority']?.toString() ?? 'urgent',
-            timestamp: DateTime.now(),
-          ),
-        );
+      _socket!.on('services_updated', (_) {
+        _serviceVersion++;
         notifyListeners();
-      }
-    });
+      });
+
+      _socket!.on('parking_updated', (_) {
+        _parkingVersion++;
+        notifyListeners();
+      });
+
+      _socket!.on('service_escalation', (data) {
+        if (data is Map) {
+          _escalations.insert(
+            0,
+            EscalationNotification(
+              id: data['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
+              title: data['title']?.toString() ?? 'Urgent Service Escalation',
+              ghatName: data['ghatName']?.toString() ?? 'Ghat Sector',
+              category: data['category']?.toString() ?? 'service',
+              priority: data['priority']?.toString() ?? 'urgent',
+              timestamp: DateTime.now(),
+            ),
+          );
+          notifyListeners();
+        }
+      });
+    }
 
     fetchData();
     _fallbackTimer?.cancel();
-    _fallbackTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      fetchData();
-    });
+    _fallbackTimer = Timer.periodic(
+      Duration(seconds: _isServerlessUrl(url) ? 15 : 30),
+      (_) {
+        fetchData();
+      },
+    );
   }
 
   Future<void> fetchData() async {
@@ -161,8 +168,16 @@ class SocketProvider extends ChangeNotifier {
             .toList();
       }
 
+      if (_isServerlessUrl(_api.baseUrl)) {
+        _connected = true;
+      }
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      if (_isServerlessUrl(_api.baseUrl)) {
+        _connected = false;
+        notifyListeners();
+      }
+    }
   }
 
   Future<bool> resolveAlert(String id) async {

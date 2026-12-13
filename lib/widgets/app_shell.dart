@@ -858,20 +858,23 @@ class _SidebarContent extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  InkWell(
-                    onTap: onToggleServices,
-                    borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: AnimatedRotation(
-                        turns: servicesOpen ? 0.5 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 17,
-                          color: servicesOpen
-                              ? AppColors.accentMint
-                              : AppColors.govSubtle,
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: onToggleServices,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: AnimatedRotation(
+                          turns: servicesOpen ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 17,
+                            color: servicesOpen
+                                ? AppColors.accentMint
+                                : AppColors.govSubtle,
+                          ),
                         ),
                       ),
                     ),

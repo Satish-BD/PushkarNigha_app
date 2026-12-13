@@ -13,11 +13,19 @@ class ApiService {
 
   static const String _prefServerUrl = 'pushkara_server_url';
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String vercelProductionUrl = 'https://pushkara-nigha-snowy.vercel.app';
   static String get defaultBaseUrl => _envBaseUrl.isNotEmpty
       ? _envBaseUrl
-      : (kIsWeb ? 'http://localhost:3000' : 'http://192.168.29.241:3000');
+      : vercelProductionUrl;
+
+  static const List<String> _legacyLocalUrls = [
+    'http://localhost:3000',
+    'http://192.168.29.241:3000',
+    'http://10.0.2.2:3000',
+  ];
 
   static const List<String> _fallbackUrls = [
+    vercelProductionUrl,
     'http://localhost:3000',
     'http://192.168.29.241:3000',
     'http://10.0.2.2:3000',
@@ -33,13 +41,21 @@ class ApiService {
   Future<void> init() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();
-    _baseUrl = prefs.getString(_prefServerUrl) ?? defaultBaseUrl;
+    final savedUrl = prefs.getString(_prefServerUrl);
+    if (savedUrl != null &&
+        _envBaseUrl.isEmpty &&
+        _legacyLocalUrls.contains(savedUrl)) {
+      _baseUrl = defaultBaseUrl;
+      await prefs.setString(_prefServerUrl, _baseUrl);
+    } else {
+      _baseUrl = savedUrl ?? defaultBaseUrl;
+    }
 
     _dio = Dio(
       BaseOptions(
         baseUrl: _baseUrl,
-        connectTimeout: const Duration(seconds: 4),
-        receiveTimeout: const Duration(seconds: 20),
+        connectTimeout: const Duration(seconds: 12),
+        receiveTimeout: const Duration(seconds: 30),
         headers: {'Content-Type': 'application/json'},
         extra: kIsWeb ? {'withCredentials': true} : null,
         validateStatus: (status) => status != null && status < 500,

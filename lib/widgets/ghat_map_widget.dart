@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import '../core/theme.dart';
 import '../models/ghat_data.dart';
 import '../models/service_data.dart';
+import '../services/location_service.dart';
 
 class _WaterMapPoint {
   final String id;
@@ -128,6 +129,10 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
   late bool _showOperators;
   bool _showConnections = true;
   bool _showWaterSupply = true;
+  bool _showUserGhatLink = true;
+  UserPosition? _userLocation;
+  bool _locating = false;
+  String? _locationStatus;
   double _currentZoom = 9.4;
 
   @override
@@ -188,16 +193,30 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
     }
   }
 
-  double _distanceKm(double lat1, double lng1, double lat2, double lng2) {
-    const r = 6371.0;
-    final dLat = (lat2 - lat1) * math.pi / 180;
-    final dLng = (lng2 - lng1) * math.pi / 180;
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(lat1 * math.pi / 180) *
-            math.cos(lat2 * math.pi / 180) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
-    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  double _distanceKm(double lat1, double lng1, double lat2, double lng2) =>
+      LocationService.distanceKm(lat1, lng1, lat2, lng2);
+
+  Future<void> _handleShowMyLocation() async {
+    if (_locating) return;
+    setState(() {
+      _locating = true;
+      _locationStatus = null;
+    });
+    final res = await LocationService.getCurrentPosition();
+    if (!mounted) return;
+    if (res.position != null) {
+      final pos = res.position!;
+      setState(() {
+        _userLocation = pos;
+        _locating = false;
+      });
+      _moveCamera(LatLng(pos.lat, pos.lng), 15.0);
+    } else {
+      setState(() {
+        _locationStatus = res.errorMessage ?? 'Could not get your location.';
+        _locating = false;
+      });
+    }
   }
 
   String _distanceLabel(double lat1, double lng1, double lat2, double lng2) {
@@ -284,6 +303,33 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
         ? waterPoints.where((w) => w.id == _selectedWaterId).firstOrNull
         : null;
 
+    ({GhatData ghat, double distanceKm})? userGhatTarget;
+    if (_userLocation != null && ghats.isNotEmpty) {
+      if (selectedGhat != null) {
+        userGhatTarget = (
+          ghat: selectedGhat,
+          distanceKm: _distanceKm(
+            _userLocation!.lat,
+            _userLocation!.lng,
+            selectedGhat.lat,
+            selectedGhat.lng,
+          ),
+        );
+      } else {
+        for (final g in ghats) {
+          final d = _distanceKm(
+            _userLocation!.lat,
+            _userLocation!.lng,
+            g.lat,
+            g.lng,
+          );
+          if (userGhatTarget == null || d < userGhatTarget.distanceKm) {
+            userGhatTarget = (ghat: g, distanceKm: d);
+          }
+        }
+      }
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final useInlineOverlay = widget.height >= 450 && constraints.maxWidth >= 560;
@@ -334,9 +380,61 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
               });
             },
           ),
+          if (_userLocation != null && userGhatTarget != null)
+            _layerTogglePill(
+              active: _showUserGhatLink,
+              activeColor: AppColors.linkBlue,
+              icon: Icons.route,
+              label: _showUserGhatLink
+                  ? 'My Ghat Link (${userGhatTarget.distanceKm.toStringAsFixed(1)} km)'
+                  : 'My Ghat Link Off',
+              onTap: () =>
+                  setState(() => _showUserGhatLink = !_showUserGhatLink),
+            ),
         ];
 
-        final centerViewBtn = Material(
+        final myLocationBtn = Material(
+          color: Colors.white.withValues(alpha: 0.96),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: AppColors.govBorder),
+          ),
+          elevation: 2,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _locating ? null : _handleShowMyLocation,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _locating
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.linkBlue),
+                        )
+                      : const Icon(Icons.my_location, size: 14, color: AppColors.linkBlue),
+                  const SizedBox(width: 5),
+                  Text(
+                    _locating
+                        ? 'Finding…'
+                        : (isCompactControls ? 'Locate' : 'My location'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.govSlate700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final resetViewBtn = Material(
           color: Colors.white.withValues(alpha: 0.96),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
@@ -346,29 +444,20 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: _resetView,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.my_location, size: 14, color: AppColors.linkBlue),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      isCompactControls ? 'Center' : 'Center View',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.govSlate700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              child: Icon(Icons.center_focus_strong, size: 14, color: AppColors.govSlate700),
             ),
           ),
+        );
+
+        final centerViewBtn = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            myLocationBtn,
+            const SizedBox(width: 5),
+            resetViewBtn,
+          ],
         );
 
         return Material(
@@ -406,6 +495,33 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
                       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'in.gov.ap.pushkara.pushkar_nigha_app',
                     ),
+                    if (_userLocation != null)
+                      CircleLayer(
+                        circles: [
+                          CircleMarker(
+                            point: LatLng(_userLocation!.lat, _userLocation!.lng),
+                            radius: _userLocation!.accuracyMeters.clamp(15.0, 500.0),
+                            useRadiusInMeter: true,
+                            color: const Color(0xFF3B82F6).withValues(alpha: 0.14),
+                            borderColor: AppColors.linkBlue.withValues(alpha: 0.45),
+                            borderStrokeWidth: 1.2,
+                          ),
+                        ],
+                      ),
+                    if (_showUserGhatLink && _userLocation != null && userGhatTarget != null)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: [
+                              LatLng(_userLocation!.lat, _userLocation!.lng),
+                              LatLng(userGhatTarget.ghat.lat, userGhatTarget.ghat.lng),
+                            ],
+                            strokeWidth: 2.6,
+                            color: AppColors.linkBlue.withValues(alpha: 0.92),
+                            pattern: StrokePattern.dashed(segments: const [7, 6]),
+                          ),
+                        ],
+                      ),
                     if (_showOperators && _showConnections)
                       PolylineLayer(
                         polylines: visibleOperators.map((op) {
@@ -426,6 +542,25 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
                       ),
                     MarkerLayer(
                       markers: [
+                        if (_userLocation != null)
+                          Marker(
+                            point: LatLng(_userLocation!.lat, _userLocation!.lng),
+                            width: 22,
+                            height: 22,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: AppColors.linkBlue,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 3),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.linkBlue.withValues(alpha: 0.45),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         // Ghat Pulsing Markers
                         ...ghats.map((g) {
                           final st = widget.liveStates?[g.id];
@@ -598,6 +733,40 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
                 ),
 
                 // Bottom Legend + Zoom Controls (non-overlapping Row)
+                if (_locationStatus != null)
+                  Positioned(
+                    top: isCompactControls ? 82 : 52,
+                    right: 10,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 270),
+                      child: Material(
+                        color: Colors.white.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(8),
+                        elevation: 3,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.info_outline, size: 14, color: AppColors.warnOrange),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  _locationStatus!,
+                                  style: const TextStyle(fontSize: 11, color: AppColors.govSlate700),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              InkWell(
+                                onTap: () => setState(() => _locationStatus = null),
+                                child: const Icon(Icons.close, size: 14, color: AppColors.govMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 10,
                   right: 10,
@@ -626,8 +795,12 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
                                 _legendShapeDot(AppColors.safeGreen, 'Ghat'),
                                 _legendTriangle(AppColors.indigoOperator, 'Operator'),
                                 _legendDiamond(AppColors.waterBlue, 'Water'),
+                                if (_userLocation != null)
+                                  _legendShapeDot(AppColors.linkBlue, 'You'),
                                 if (!isCompactLegend) ...[
                                   _legendDashedLine(AppColors.govTeal, 'Link'),
+                                  if (_userLocation != null && _showUserGhatLink)
+                                    _legendDashedLine(AppColors.linkBlue, 'My Ghat'),
                                   const SizedBox(width: 2),
                                   _legendShapeDot(AppColors.warnOrange, 'Warn'),
                                   _legendShapeDot(AppColors.busyOrange, 'Busy'),

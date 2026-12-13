@@ -10,6 +10,7 @@ import '../models/ghat_data.dart';
 import '../models/telemetry_models.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../services/video_analyzer_service.dart';
 
 class MonitoringScreen extends StatefulWidget {
   const MonitoringScreen({super.key});
@@ -37,6 +38,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
   Timer? _cameraPollTimer;
   Timer? _syncDebounce;
   bool _syncing = false;
+  final Map<String, DateTime> _lastLocalUploadAt = {};
 
   @override
   void initState() {
@@ -90,12 +92,30 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
             final camIn = _dbCameras[g.camInId.toLowerCase()];
             final camOut = _dbCameras[g.camOutId.toLowerCase()];
             final st = _states[g.id]!;
-            if (camIn != null && (camIn.male > 0 || camIn.female > 0 || camIn.unknown > 0)) {
+            final inUploadAt = _lastLocalUploadAt[g.camInId.toLowerCase()];
+            final inRecentlyUploaded =
+                inUploadAt != null && DateTime.now().difference(inUploadAt).inMilliseconds < 3500;
+            if (camIn != null &&
+                !inRecentlyUploaded &&
+                ((camIn.rtspUrl?.isNotEmpty ?? false) ||
+                    camIn.peopleCount > 0 ||
+                    camIn.male > 0 ||
+                    camIn.female > 0 ||
+                    camIn.unknown > 0)) {
               st.inMen = camIn.male;
               st.inWomen = camIn.female;
               st.inOthers = camIn.unknown;
             }
-            if (camOut != null && (camOut.male > 0 || camOut.female > 0 || camOut.unknown > 0)) {
+            final outUploadAt = _lastLocalUploadAt[g.camOutId.toLowerCase()];
+            final outRecentlyUploaded =
+                outUploadAt != null && DateTime.now().difference(outUploadAt).inMilliseconds < 3500;
+            if (camOut != null &&
+                !outRecentlyUploaded &&
+                ((camOut.rtspUrl?.isNotEmpty ?? false) ||
+                    camOut.peopleCount > 0 ||
+                    camOut.male > 0 ||
+                    camOut.female > 0 ||
+                    camOut.unknown > 0)) {
               st.outMen = camOut.male;
               st.outWomen = camOut.female;
               st.outOthers = camOut.unknown;
@@ -126,24 +146,72 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
     if (result == null || result.files.single.path == null) return;
     final file = result.files.single;
     if (!mounted) return;
+
+    _lastLocalUploadAt[camId.toLowerCase()] = DateTime.now();
+    // Reset stale counts for this camera direction before analyzing the new clip
+    setState(() {
+      final st = _states[ghatId];
+      if (st != null) {
+        if (type == 'out') {
+          st.outMen = 0;
+          st.outWomen = 0;
+          st.outOthers = 0;
+        } else {
+          st.inMen = 0;
+          st.inWomen = 0;
+          st.inOthers = 0;
+        }
+      }
+    });
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Uploading ${file.name} to $camId...')),
+      SnackBar(content: Text('Analyzing & uploading ${file.name} to $camId...')),
     );
+
+    final analysis = await VideoAnalyzerService.analyzeVideo(file.path!);
+    if (!mounted) return;
+    setState(() {
+      final st = _states[ghatId];
+      if (st != null) {
+        if (type == 'out') {
+          st.outMen = analysis.maleCount;
+          st.outWomen = analysis.femaleCount;
+          st.outOthers = analysis.unknownGender;
+        } else {
+          st.inMen = analysis.maleCount;
+          st.inWomen = analysis.femaleCount;
+          st.inOthers = analysis.unknownGender;
+        }
+      }
+    });
+
     try {
       final res = await _api.uploadFile(
         '/api/upload',
         filePath: file.path!,
         fileName: file.name,
-        fields: {'camera_id': camId, 'ghat_id': ghatId, 'type': type},
+        fields: {
+          'camera_id': camId,
+          'ghat_id': ghatId,
+          'type': type,
+          'people_count': '${analysis.peopleCount}',
+          'unique_people': '${analysis.uniquePeople}',
+          'male_count': '${analysis.maleCount}',
+          'female_count': '${analysis.femaleCount}',
+          'unknown_gender': '${analysis.unknownGender}',
+        },
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              res['success'] == true ? 'Video synced to $camId' : 'Upload failed',
+              res['success'] == true
+                  ? 'Video synced to $camId (Detected: ${analysis.peopleCount})'
+                  : 'Upload failed',
             ),
           ),
         );
+        _lastLocalUploadAt.remove(camId.toLowerCase());
         _pollCameras();
       }
     } catch (e) {
@@ -1137,6 +1205,7 @@ class _GhatMonitorCardState extends State<_GhatMonitorCard> {
                   men: state.inMen,
                   women: state.inWomen,
                   others: state.inOthers,
+                  uniquePeople: widget.camIn?.uniquePeople,
                   onUpload: widget.onUploadIn,
                   onUpdate: (m, w, o) {
                     state.inMen = m;
@@ -1153,6 +1222,7 @@ class _GhatMonitorCardState extends State<_GhatMonitorCard> {
                   men: state.outMen,
                   women: state.outWomen,
                   others: state.outOthers,
+                  uniquePeople: widget.camOut?.uniquePeople,
                   onUpload: widget.onUploadOut,
                   onUpdate: (m, w, o) {
                     state.outMen = m;
@@ -1378,6 +1448,7 @@ class _CctvPanel extends StatefulWidget {
   final int men;
   final int women;
   final int others;
+  final int? uniquePeople;
   final VoidCallback onUpload;
   final void Function(int m, int w, int o) onUpdate;
 
@@ -1389,6 +1460,7 @@ class _CctvPanel extends StatefulWidget {
     required this.men,
     required this.women,
     required this.others,
+    this.uniquePeople,
     required this.onUpload,
     required this.onUpdate,
   });
@@ -1513,6 +1585,9 @@ class _CctvPanelState extends State<_CctvPanel> with SingleTickerProviderStateMi
 
   Widget _buildAiHudOverlay({bool fullscreen = false}) {
     final total = widget.men + widget.women + widget.others;
+    final unique = (widget.uniquePeople != null && total > 0 && widget.uniquePeople! >= total)
+        ? widget.uniquePeople!
+        : total;
     final fs = fullscreen ? 11.5 : 8.0;
     return IgnorePointer(
       child: Stack(
@@ -1576,10 +1651,10 @@ class _CctvPanelState extends State<_CctvPanel> with SingleTickerProviderStateMi
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Visible: $total | Unique: ${total * 2 + 15}'),
+                    Text('Visible: $total | Unique: $unique'),
                     Text('M: ${widget.men}  F: ${widget.women}  U: ${widget.others}'),
                     Text(
-                      'Density: ${(total * 0.01 + 0.02).toStringAsFixed(2)} | FPS: 29.1',
+                      'Density: ${(total > 0 ? (total * 0.01).clamp(0.0, 1.0) : 0.0).toStringAsFixed(2)} | FPS: 29.1',
                       style: GovStyles.tabular(fontSize: fs, color: const Color(0xFFE2E8F0)),
                     ),
                   ],
@@ -1588,8 +1663,8 @@ class _CctvPanelState extends State<_CctvPanel> with SingleTickerProviderStateMi
             ),
           ),
 
-          // Animated YOLOv8 Bounding Boxes
-          if (_showBoxes)
+          // Animated YOLOv8 Bounding Boxes (scaled to detected count)
+          if (_showBoxes && total > 0)
             AnimatedBuilder(
               animation: _scanCtrl,
               builder: (_, _) {
@@ -1601,22 +1676,24 @@ class _CctvPanelState extends State<_CctvPanel> with SingleTickerProviderStateMi
                       topFrac: 0.34 - wave * 0.03,
                       widthFrac: 0.14,
                       heightFrac: 0.36,
-                      label: 'ID:14 0.92',
+                      label: 'ID:1 0.94',
                     ),
-                    _aiBoundingBox(
-                      leftFrac: 0.67 - wave * 0.03,
-                      topFrac: 0.41 + wave * 0.02,
-                      widthFrac: 0.12,
-                      heightFrac: 0.32,
-                      label: 'ID:8 0.84',
-                    ),
-                    _aiBoundingBox(
-                      leftFrac: 0.25 + wave * 0.03,
-                      topFrac: 0.30 + wave * 0.02,
-                      widthFrac: 0.15,
-                      heightFrac: 0.38,
-                      label: 'ID:42 0.77',
-                    ),
+                    if (total >= 2)
+                      _aiBoundingBox(
+                        leftFrac: 0.67 - wave * 0.03,
+                        topFrac: 0.41 + wave * 0.02,
+                        widthFrac: 0.12,
+                        heightFrac: 0.32,
+                        label: 'ID:2 0.89',
+                      ),
+                    if (total >= 3)
+                      _aiBoundingBox(
+                        leftFrac: 0.25 + wave * 0.03,
+                        topFrac: 0.30 + wave * 0.02,
+                        widthFrac: 0.15,
+                        heightFrac: 0.38,
+                        label: 'ID:3 0.85',
+                      ),
                   ],
                 );
               },

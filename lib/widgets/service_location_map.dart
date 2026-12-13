@@ -9,6 +9,7 @@ import '../models/service_data.dart';
 import '../providers/auth_provider.dart';
 import '../providers/socket_provider.dart';
 import '../services/api_service.dart';
+import '../services/location_service.dart';
 
 const LatLng _defaultCenter = LatLng(16.92, 81.82);
 const double _defaultZoom = 9;
@@ -51,6 +52,35 @@ class _ServiceLocationMapState extends State<ServiceLocationMap> {
   String? _selectedPointId;
   int _lastParkingVer = -1;
   double _currentZoom = _defaultZoom;
+  UserPosition? _userLocation;
+  bool _locating = false;
+  String? _locationStatus;
+
+  Future<void> _handleShowMyLocation() async {
+    if (_locating) return;
+    setState(() {
+      _locating = true;
+      _locationStatus = null;
+    });
+    final res = await LocationService.getCurrentPosition();
+    if (!mounted) return;
+    if (res.position != null) {
+      final pos = res.position!;
+      setState(() {
+        _userLocation = pos;
+        _locating = false;
+      });
+      if (_mapReady) {
+        _currentZoom = 14.5;
+        _mapController.move(LatLng(pos.lat, pos.lng), 14.5);
+      }
+    } else {
+      setState(() {
+        _locationStatus = res.errorMessage ?? 'Could not get your location.';
+        _locating = false;
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -391,8 +421,41 @@ class _ServiceLocationMapState extends State<ServiceLocationMap> {
                         urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                         userAgentPackageName: 'in.gov.ap.pushkara.pushkar_nigha_app',
                       ),
+                      if (_userLocation != null)
+                        CircleLayer(
+                          circles: [
+                            CircleMarker(
+                              point: LatLng(_userLocation!.lat, _userLocation!.lng),
+                              radius: _userLocation!.accuracyMeters.clamp(15.0, 500.0),
+                              useRadiusInMeter: true,
+                              color: const Color(0xFF3B82F6).withValues(alpha: 0.14),
+                              borderColor: AppColors.linkBlue.withValues(alpha: 0.45),
+                              borderStrokeWidth: 1.2,
+                            ),
+                          ],
+                        ),
                       MarkerLayer(
-                        markers: points.map((point) {
+                        markers: [
+                          if (_userLocation != null)
+                            Marker(
+                              point: LatLng(_userLocation!.lat, _userLocation!.lng),
+                              width: 22,
+                              height: 22,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.linkBlue,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 3),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.linkBlue.withValues(alpha: 0.45),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ...points.map((point) {
                           final color = _pinColor(point);
                           final isSelected = _selectedPointId == point.id;
                           final showParkingPill =
@@ -461,7 +524,8 @@ class _ServiceLocationMapState extends State<ServiceLocationMap> {
                               ),
                             ),
                           );
-                        }).toList(),
+                        }),
+                        ],
                       ),
                     ],
                   ),
@@ -506,6 +570,82 @@ class _ServiceLocationMapState extends State<ServiceLocationMap> {
                       ),
                     ),
                   ),
+                  // My Location button top-right
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Material(
+                      color: Colors.white.withValues(alpha: 0.96),
+                      borderRadius: BorderRadius.circular(6),
+                      elevation: 2,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _locating ? null : _handleShowMyLocation,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.govBorderStrong),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _locating
+                                  ? const SizedBox(
+                                      width: 13,
+                                      height: 13,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.linkBlue),
+                                    )
+                                  : const Icon(Icons.my_location, size: 14, color: AppColors.linkBlue),
+                              const SizedBox(width: 5),
+                              Text(
+                                _locating ? 'Finding…' : 'My location',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.govSlate700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_locationStatus != null)
+                    Positioned(
+                      top: 46,
+                      right: 10,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 250),
+                        child: Material(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(6),
+                          elevation: 3,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.info_outline, size: 13, color: AppColors.warnOrange),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    _locationStatus!,
+                                    style: const TextStyle(fontSize: 10.5, color: AppColors.govSlate700),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () => setState(() => _locationStatus = null),
+                                  child: const Icon(Icons.close, size: 13, color: AppColors.govMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   // Selected Location Info Overlay Card (matches ServiceLocationMap.jsx)
                   if (activePoint != null)
                     Positioned(
@@ -630,12 +770,15 @@ class _SelectedLocationCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                InkWell(
-                  onTap: onClose,
-                  borderRadius: BorderRadius.circular(4),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(Icons.close, size: 15, color: AppColors.govMuted),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onClose,
+                    borderRadius: BorderRadius.circular(4),
+                    child: const Padding(
+                      padding: EdgeInsets.all(2),
+                      child: Icon(Icons.close, size: 15, color: AppColors.govMuted),
+                    ),
                   ),
                 ),
               ],

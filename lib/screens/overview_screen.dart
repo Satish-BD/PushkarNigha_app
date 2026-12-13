@@ -217,19 +217,19 @@ class _OverviewScreenState extends State<OverviewScreen> {
       final camOut = camById[g.camOutId.toLowerCase()];
       final mon = _manualStates[g.id];
 
-      int pickVal(int? camVal, int? monVal, int fallbackVal) {
-        if (camVal != null && camVal > 0) return camVal;
+      int pickVal(CameraFeed? cam, int? camVal, int? monVal, int fallbackVal) {
+        if (cam != null && cam.peopleCount > 0 && camVal != null) return camVal;
         if (monVal != null) return monVal;
         return fallbackVal;
       }
 
       liveStates[g.id] = GhatCounterState(
-        inMen: pickVal(camIn?.male, mon?.inMen, g.inMen),
-        inWomen: pickVal(camIn?.female, mon?.inWomen, g.inWomen),
-        inOthers: pickVal(camIn?.unknown, mon?.inOthers, g.inOthers),
-        outMen: pickVal(camOut?.male, mon?.outMen, g.outMen),
-        outWomen: pickVal(camOut?.female, mon?.outWomen, g.outWomen),
-        outOthers: pickVal(camOut?.unknown, mon?.outOthers, g.outOthers),
+        inMen: pickVal(camIn, camIn?.male, mon?.inMen, g.inMen),
+        inWomen: pickVal(camIn, camIn?.female, mon?.inWomen, g.inWomen),
+        inOthers: pickVal(camIn, camIn?.unknown, mon?.inOthers, g.inOthers),
+        outMen: pickVal(camOut, camOut?.male, mon?.outMen, g.outMen),
+        outWomen: pickVal(camOut, camOut?.female, mon?.outWomen, g.outWomen),
+        outOthers: pickVal(camOut, camOut?.unknown, mon?.outOthers, g.outOthers),
         capacity: mon?.capacity ?? g.capacity,
       );
     }

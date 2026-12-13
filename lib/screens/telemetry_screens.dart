@@ -3,8 +3,8 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
@@ -13,6 +13,7 @@ import '../models/telemetry_models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/socket_provider.dart';
 import '../services/api_service.dart';
+import '../services/video_analyzer_service.dart';
 
 BoxDecoration _govCardDecoration({Color? borderColor}) {
   return BoxDecoration(
@@ -1950,31 +1951,37 @@ class _CamerasScreenState extends State<CamerasScreen> {
         ),
         const SizedBox(height: 12),
         if (!_isSimulatorActive)
-          InkWell(
-            onTap: _startSimulator,
+          Material(
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Ink(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [AppColors.govGreen, AppColors.govTeal],
                 ),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.play_arrow, size: 16, color: Colors.white),
-                  SizedBox(width: 6),
-                  Text(
-                    'Activate Webcam Feed',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
+              child: InkWell(
+                onTap: _startSimulator,
+                borderRadius: BorderRadius.circular(8),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.play_arrow, size: 16, color: Colors.white),
+                      SizedBox(width: 6),
+                      Text(
+                        'Activate Webcam Feed',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           )
@@ -2295,15 +2302,28 @@ class _UploadScreenState extends State<UploadScreen> {
     setState(() {
       _status = 'uploading';
       _progress = 0;
-      _message = 'Uploading video file to AI Backend Node...';
+      _message = 'Analyzing video frames & uploading to AI Backend Node...';
     });
+
+    final type = cameraId.toUpperCase().contains('-OUT-') ? 'out' : 'in';
+    final analysis = await VideoAnalyzerService.analyzeVideo(f.path!);
+    if (!mounted) return;
 
     try {
       final apiRes = await ApiService().uploadFile(
         '/api/upload',
         filePath: f.path!,
         fileName: f.name,
-        fields: {'camera_id': cameraId, 'ghat_id': selectedGhat.id},
+        fields: {
+          'camera_id': cameraId,
+          'ghat_id': selectedGhat.id,
+          'type': type,
+          'people_count': '${analysis.peopleCount}',
+          'unique_people': '${analysis.uniquePeople}',
+          'male_count': '${analysis.maleCount}',
+          'female_count': '${analysis.femaleCount}',
+          'unknown_gender': '${analysis.unknownGender}',
+        },
         onProgress: (sent, total) {
           if (total > 0 && mounted) {
             setState(() => _progress = (sent / total).clamp(0.0, 1.0));
@@ -2315,15 +2335,14 @@ class _UploadScreenState extends State<UploadScreen> {
         setState(() {
           _progress = 1.0;
           _status = 'processing';
-          _message = 'AI Pipeline Triggered! Running YOLOv8 detection & ByteTrack model...';
+          _message = 'Feed synced! Evaluating detected objects & resetting prior baseline...';
         });
-        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        await Future<void>.delayed(const Duration(milliseconds: 900));
         if (!mounted) return;
         setState(() {
           _status = 'success';
-          _message = apiRes['url'] != null
-              ? 'Stream synced to ${apiRes['url']}. Frames are queued into Neon database log.'
-              : 'YOLO Model is successfully evaluating frames in the background!';
+          _message =
+              'Stream synced to ${apiRes['url'] ?? cameraId}. Detected people count: ${analysis.peopleCount}.';
         });
       } else {
         setState(() {
@@ -2518,10 +2537,14 @@ class _UploadScreenState extends State<UploadScreen> {
 
   Widget _buildDropzone() {
     final f = _selectedFile;
-    return InkWell(
-      onTap: _pickFile,
+    return Material(
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
-      child: Container(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _pickFile,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
         constraints: const BoxConstraints(minHeight: 210),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -2597,6 +2620,7 @@ class _UploadScreenState extends State<UploadScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 

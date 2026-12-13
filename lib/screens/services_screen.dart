@@ -341,16 +341,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
       counts[cat.id] = scopedItems.where((item) => item.category == cat.id).length;
     }
 
-    return Column(
-      children: [
-        _govHeaderBanner(scope, isAdmin),
-        _categoryBar(counts),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _buildBody(scopedItems, scope, isAdmin),
-        ),
-      ],
+    return Material(
+      color: AppColors.govBg,
+      child: Column(
+        children: [
+          _govHeaderBanner(scope, isAdmin),
+          _categoryBar(counts),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _buildBody(scopedItems, scope, isAdmin),
+          ),
+        ],
+      ),
     );
   }
 
