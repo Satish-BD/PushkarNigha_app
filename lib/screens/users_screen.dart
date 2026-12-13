@@ -116,6 +116,14 @@ class _UsersScreenState extends State<UsersScreen> {
       _showNotification('Please select Role, District, and Ghat.', type: 'error');
       return;
     }
+    if (effectiveRole != 'admin' &&
+        (effectiveGhat == 'all' || effectiveDistrict == 'All Districts')) {
+      _showNotification(
+        'Only System Admin has All Ghats access. Select one specific Ghat.',
+        type: 'error',
+      );
+      return;
+    }
     if (effectiveRole == 'team_lead' && (_service == null || _service!.isEmpty)) {
       _showNotification('Please select an Assigned Service for the Team Lead.', type: 'error');
       return;
@@ -224,6 +232,15 @@ class _UsersScreenState extends State<UsersScreen> {
     if (role == 'admin') {
       district = 'All Districts';
       ghatId = 'all';
+    } else {
+      if (district == 'All Districts' || !kDistricts.contains(district)) {
+        final matched = kMonitoredGhats.where((g) => g.id == ghatId).toList();
+        district = matched.isNotEmpty ? matched.first.district : kDistricts.first;
+      }
+      if (ghatId == 'all' || !kMonitoredGhats.any((g) => g.id == ghatId)) {
+        final inDist = kMonitoredGhats.where((g) => g.district == district).toList();
+        ghatId = inDist.isNotEmpty ? inDist.first.id : kMonitoredGhats.first.id;
+      }
     }
 
     final knownRoles = {'supervisor', 'admin', 'operator', 'team_lead', 'police', 'analytics'};
@@ -231,24 +248,19 @@ class _UsersScreenState extends State<UsersScreen> {
       role = 'operator';
     }
 
-    final knownDistricts = {'All Districts', ...kDistricts};
-    if (!knownDistricts.contains(district)) {
-      district = 'All Districts';
-    }
-
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
-          final filteredGhats = (district == 'All Districts')
+          final filteredGhats = (role == 'admin' || district == 'All Districts')
               ? kMonitoredGhats
               : kMonitoredGhats.where((g) => g.district == district).toList();
           final validGhatIds = <String>{
-            if (role == 'admin' || district == 'All Districts') 'all',
+            if (role == 'admin') 'all',
             ...filteredGhats.map((g) => g.id),
           };
           if (!validGhatIds.contains(ghatId)) {
-            ghatId = validGhatIds.isNotEmpty ? validGhatIds.first : 'all';
+            ghatId = validGhatIds.isNotEmpty ? validGhatIds.first : kMonitoredGhats.first.id;
           }
 
           return Dialog(
@@ -320,21 +332,22 @@ class _UsersScreenState extends State<UsersScreen> {
                         initialValue: district,
                         isExpanded: true,
                         decoration: _inputDeco(),
-                        items: const [
-                          DropdownMenuItem(value: 'All Districts', child: Text('All Districts')),
-                          DropdownMenuItem(value: 'East Godavari', child: Text('East Godavari')),
-                          DropdownMenuItem(value: 'West Godavari', child: Text('West Godavari')),
-                          DropdownMenuItem(value: 'Khammam', child: Text('Khammam')),
+                        items: [
+                          if (role == 'admin')
+                            const DropdownMenuItem(value: 'All Districts', child: Text('All Districts')),
+                          const DropdownMenuItem(value: 'East Godavari', child: Text('East Godavari')),
+                          const DropdownMenuItem(value: 'West Godavari', child: Text('West Godavari')),
+                          const DropdownMenuItem(value: 'Khammam', child: Text('Khammam')),
                         ],
                         onChanged: (role == 'admin' || isSupervisor)
                             ? null
                             : (v) => setDialogState(() {
                                   district = v ?? 'East Godavari';
                                   if (district == 'All Districts') {
-                                    ghatId = kMonitoredGhats.first.id;
+                                    ghatId = role == 'admin' ? 'all' : kMonitoredGhats.first.id;
                                   } else {
                                     final match = kMonitoredGhats.where((g) => g.district == district);
-                                    ghatId = match.isNotEmpty ? match.first.id : 'all';
+                                    ghatId = match.isNotEmpty ? match.first.id : kMonitoredGhats.first.id;
                                   }
                                 }),
                       ),
@@ -347,7 +360,7 @@ class _UsersScreenState extends State<UsersScreen> {
                         isExpanded: true,
                         decoration: _inputDeco(),
                         items: [
-                          if (role == 'admin' || district == 'All Districts')
+                          if (role == 'admin')
                             const DropdownMenuItem(value: 'all', child: Text('All Ghats')),
                           ...filteredGhats.map(
                             (g) => DropdownMenuItem(value: g.id, child: Text(g.name)),
@@ -824,16 +837,18 @@ class _UsersScreenState extends State<UsersScreen> {
     final safeRole = isSupervisor
         ? 'team_lead'
         : (validRoles.contains(_role) ? _role : null);
-    final validDistricts = {'All Districts', ...kDistricts};
+    final validDistricts = safeRole == 'admin'
+        ? {'All Districts', ...kDistricts}
+        : kDistricts.toSet();
     final supDistrict = auth.user?.assignedDistrict;
     final safeDistrict = isSupervisor
-        ? (validDistricts.contains(supDistrict) ? supDistrict : 'East Godavari')
+        ? (validDistricts.contains(supDistrict) ? supDistrict : kDistricts.first)
         : (validDistricts.contains(_district) ? _district : null);
     final availableGhats = (safeDistrict == null || safeDistrict == 'All Districts')
         ? kMonitoredGhats
         : kMonitoredGhats.where((g) => g.district == safeDistrict).toList();
     final ghatItems = <DropdownMenuItem<String>>[
-      if (safeRole == 'admin' || safeDistrict == 'All Districts')
+      if (safeRole == 'admin')
         const DropdownMenuItem(value: 'all', child: Text('All Ghats')),
       ...availableGhats.map(
         (g) => DropdownMenuItem(value: g.id, child: Text(g.name)),
@@ -892,11 +907,12 @@ class _UsersScreenState extends State<UsersScreen> {
           isExpanded: true,
           hint: const Text('Select Option', style: TextStyle(fontSize: 13)),
           decoration: _inputDeco(),
-          items: const [
-            DropdownMenuItem(value: 'All Districts', child: Text('All Districts')),
-            DropdownMenuItem(value: 'East Godavari', child: Text('East Godavari')),
-            DropdownMenuItem(value: 'West Godavari', child: Text('West Godavari')),
-            DropdownMenuItem(value: 'Khammam', child: Text('Khammam')),
+          items: [
+            if (safeRole == 'admin')
+              const DropdownMenuItem(value: 'All Districts', child: Text('All Districts')),
+            const DropdownMenuItem(value: 'East Godavari', child: Text('East Godavari')),
+            const DropdownMenuItem(value: 'West Godavari', child: Text('West Godavari')),
+            const DropdownMenuItem(value: 'Khammam', child: Text('Khammam')),
           ],
           onChanged: (safeRole == 'admin' || isSupervisor)
               ? null

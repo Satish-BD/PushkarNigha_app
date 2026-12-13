@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/ghat_data.dart';
 import '../models/telemetry_models.dart';
 import '../services/api_service.dart';
 
@@ -25,12 +26,14 @@ class AuthProvider extends ChangeNotifier {
   bool get isSupervisor => _user?.isSupervisor ?? false;
   bool get canManageTeamLeads => _user?.canManageTeamLeads ?? false;
 
-  /// Mirrors lib/ghat-access.ts getUserGhatScope()
+  /// Mirrors lib/ghat-access.ts getUserGhatScope(): only admin sees all ghats
   String? get userGhatScope {
     if (_user == null) return null;
     if (_user!.isAdmin) return null;
     final ghat = _user!.assignedGhat?.trim();
-    if (ghat == null || ghat.isEmpty || ghat.toLowerCase() == 'all') return null;
+    if (ghat == null || ghat.isEmpty || ghat.toLowerCase() == 'all') {
+      return kMonitoredGhats.first.id;
+    }
     return ghat;
   }
 
