@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
@@ -38,17 +39,15 @@ class _SurveillanceBackdrop extends StatelessWidget {
         gradient: RadialGradient(
           center: Alignment(0.0, -0.3),
           radius: 1.35,
-          colors: [
-            Color(0xFF0F172A),
-            Color(0xFF071120),
-            _AuthColors.backdrop,
-          ],
+          colors: [Color(0xFF0F172A), Color(0xFF071120), _AuthColors.backdrop],
         ),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned.fill(child: CustomPaint(painter: _SurveillanceGridPainter())),
+          Positioned.fill(
+            child: CustomPaint(painter: _SurveillanceGridPainter()),
+          ),
           SafeArea(child: child),
         ],
       ),
@@ -85,7 +84,11 @@ InputDecoration _webAuthInputDecoration({
   final borderRadius = BorderRadius.circular(8);
   return InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: _AuthColors.slate400, fontSize: 13.5, fontWeight: FontWeight.w400),
+    hintStyle: const TextStyle(
+      color: _AuthColors.slate400,
+      fontSize: 13.5,
+      fontWeight: FontWeight.w400,
+    ),
     filled: true,
     fillColor: _AuthColors.slate50,
     isDense: true,
@@ -94,11 +97,15 @@ InputDecoration _webAuthInputDecoration({
     suffixIcon: suffixIcon,
     border: OutlineInputBorder(
       borderRadius: borderRadius,
-      borderSide: BorderSide(color: hasError ? const Color(0xFFF87171) : _AuthColors.slate200),
+      borderSide: BorderSide(
+        color: hasError ? const Color(0xFFF87171) : _AuthColors.slate200,
+      ),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: borderRadius,
-      borderSide: BorderSide(color: hasError ? const Color(0xFFF87171) : _AuthColors.slate200),
+      borderSide: BorderSide(
+        color: hasError ? const Color(0xFFF87171) : _AuthColors.slate200,
+      ),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: borderRadius,
@@ -130,7 +137,9 @@ Widget _authAlertBanner({required String message, bool isError = true}) {
     decoration: BoxDecoration(
       color: isError ? _AuthColors.red50 : _AuthColors.emerald50,
       borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: isError ? _AuthColors.red200 : _AuthColors.emerald200),
+      border: Border.all(
+        color: isError ? _AuthColors.red200 : _AuthColors.emerald200,
+      ),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,7 +147,9 @@ Widget _authAlertBanner({required String message, bool isError = true}) {
         Padding(
           padding: const EdgeInsets.only(top: 1),
           child: Icon(
-            isError ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded,
+            isError
+                ? Icons.warning_amber_rounded
+                : Icons.check_circle_outline_rounded,
             size: 16,
             color: isError ? AppColors.critRed : _AuthColors.emerald600,
           ),
@@ -220,10 +231,10 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     await context.read<AuthProvider>().login(
-          _emailCtrl.text,
-          _passCtrl.text,
-          rememberMe: _rememberMe,
-        );
+      _emailCtrl.text,
+      _passCtrl.text,
+      rememberMe: _rememberMe,
+    );
     if (mounted) setState(() => _submitting = false);
   }
 
@@ -246,7 +257,9 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: BoxDecoration(
                 color: _AuthColors.navyPrimary,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _AuthColors.slate200.withValues(alpha: 0.5)),
+                border: Border.all(
+                  color: _AuthColors.slate200.withValues(alpha: 0.5),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: _AuthColors.navyPrimary.withValues(alpha: 0.16),
@@ -327,7 +340,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: 22),
 
-        if (activeError != null) _authAlertBanner(message: activeError, isError: true),
+        if (activeError != null)
+          _authAlertBanner(message: activeError, isError: true),
 
         _authFieldLabel('EMAIL ADDRESS'),
         TextField(
@@ -347,7 +361,11 @@ class _LoginScreenState extends State<LoginScreen> {
           decoration: _webAuthInputDecoration(
             hint: 'officer@ap.gov.in',
             hasError: _emailError,
-            prefixIcon: const Icon(Icons.person_outline_rounded, size: 18, color: _AuthColors.slate400),
+            prefixIcon: const Icon(
+              Icons.person_outline_rounded,
+              size: 18,
+              color: _AuthColors.slate400,
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -368,10 +386,15 @@ class _LoginScreenState extends State<LoginScreen> {
             }
             context.read<AuthProvider>().clearError();
           },
+
           decoration: _webAuthInputDecoration(
             hint: '••••••••••••',
             hasError: _passError,
-            prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18, color: _AuthColors.slate400),
+            prefixIcon: const Icon(
+              Icons.lock_outline_rounded,
+              size: 18,
+              color: _AuthColors.slate400,
+            ),
             suffixIcon: TextButton(
               style: TextButton.styleFrom(
                 minimumSize: const Size(52, 36),
@@ -406,9 +429,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
-                  onTap: _submitting ? null : () => setState(() => _rememberMe = !_rememberMe),
+                  onTap: _submitting
+                      ? null
+                      : () => setState(() => _rememberMe = !_rememberMe),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 4,
+                      horizontal: 2,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -418,16 +446,26 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Checkbox(
                             value: _rememberMe,
                             activeColor: _AuthColors.navyPrimary,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
                             visualDensity: VisualDensity.compact,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                            onChanged: _submitting ? null : (v) => setState(() => _rememberMe = v ?? true),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            onChanged: _submitting
+                                ? null
+                                : (v) =>
+                                      setState(() => _rememberMe = v ?? true),
                           ),
                         ),
                         const SizedBox(width: 7),
                         const Text(
                           'Remember me',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _AuthColors.slate600),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: _AuthColors.slate600,
+                          ),
                         ),
                       ],
                     ),
@@ -436,7 +474,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               TextButton.icon(
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   foregroundColor: _AuthColors.navyAccent,
@@ -446,7 +487,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     : () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const ForgotPasswordScreen(),
+                          ),
                         );
                       },
                 icon: const Icon(Icons.vpn_key_outlined, size: 13),
@@ -467,11 +510,15 @@ class _LoginScreenState extends State<LoginScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: _AuthColors.navyPrimary,
               foregroundColor: Colors.white,
-              disabledBackgroundColor: _AuthColors.navyPrimary.withValues(alpha: 0.7),
+              disabledBackgroundColor: _AuthColors.navyPrimary.withValues(
+                alpha: 0.7,
+              ),
               disabledForegroundColor: Colors.white,
               elevation: 2,
               shadowColor: _AuthColors.navyPrimary.withValues(alpha: 0.35),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: _submitting ? null : _submit,
             child: _submitting
@@ -481,14 +528,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       SizedBox(
                         width: 15,
                         height: 15,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       ),
                       SizedBox(width: 10),
                       Flexible(
                         child: Text(
                           'Authenticating...',
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -502,7 +555,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text(
                           'Secure Authorized Login',
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.2,
+                          ),
                         ),
                       ),
                     ],
@@ -522,7 +579,11 @@ class _LoginScreenState extends State<LoginScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.shield_outlined, size: 11, color: _AuthColors.slate400),
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 11,
+                    color: _AuthColors.slate400,
+                  ),
                   SizedBox(width: 5),
                   Flexible(
                     child: Text(
@@ -569,7 +630,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.45),
@@ -588,10 +651,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Material(
                                 color: Colors.white,
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 38, vertical: 34),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 38,
+                                    vertical: 34,
+                                  ),
                                   child: Center(
                                     child: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 380),
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 380,
+                                      ),
                                       child: formCardContent,
                                     ),
                                   ),
@@ -614,9 +682,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: _AuthColors.slate200.withValues(alpha: 0.7)),
+                          border: Border.all(
+                            color: _AuthColors.slate200.withValues(alpha: 0.7),
+                          ),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 28),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 26,
+                          vertical: 28,
+                        ),
                         child: formCardContent,
                       ),
                     ),
@@ -641,7 +714,9 @@ class _LeftSurveillancePane extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          Positioned.fill(child: CustomPaint(painter: _SurveillanceGridPainter())),
+          Positioned.fill(
+            child: CustomPaint(painter: _SurveillanceGridPainter()),
+          ),
           Padding(
             padding: const EdgeInsets.all(32),
             child: Column(
@@ -657,20 +732,41 @@ class _LeftSurveillancePane extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: _AuthColors.emerald600,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
                       ),
                       alignment: Alignment.center,
-                      child: const Text('AP', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                      child: const Text(
+                        'AP',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('ICCC Security Network', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                          Text(
+                            'ICCC Security Network',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           Text(
                             'NODE GODAVARI-WEST',
-                            style: TextStyle(color: Color(0xFF34D399), fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.0),
+                            style: TextStyle(
+                              color: Color(0xFF34D399),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                            ),
                           ),
                         ],
                       ),
@@ -685,11 +781,17 @@ class _LeftSurveillancePane extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF10B981).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.25)),
+                        border: Border.all(
+                          color: const Color(0xFF10B981)
+                              .withValues(alpha: 0.25),
+                        ),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
@@ -700,7 +802,12 @@ class _LeftSurveillancePane extends StatelessWidget {
                             child: Text(
                               'ACTIVE COMMAND CENTER',
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: Color(0xFF34D399), fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.0),
+                              style: TextStyle(
+                                color: Color(0xFF34D399),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.0,
+                              ),
                             ),
                           ),
                         ],
@@ -709,16 +816,29 @@ class _LeftSurveillancePane extends StatelessWidget {
                     const SizedBox(height: 12),
                     const Text(
                       'Pushkara Nigha',
-                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.15),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                      ),
                     ),
                     const Text(
                       '— AI Crowd Command Preview',
-                      style: TextStyle(color: Color(0xFF34D399), fontSize: 16, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: Color(0xFF34D399),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
                       'Real-time intelligent telemetry, devotee capacity threshold vectors, and rapid response routing for official smart city corridors.',
-                      style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5, height: 1.45),
+                      style: TextStyle(
+                        color: Color(0xFFCBD5E1),
+                        fontSize: 11.5,
+                        height: 1.45,
+                      ),
                     ),
                   ],
                 ),
@@ -728,15 +848,41 @@ class _LeftSurveillancePane extends StatelessWidget {
                 // 5 Glassmorphic Preview Cards (mirrors LoginLayout.jsx)
                 Column(
                   children: [
-                    _glassMetricTile(Icons.location_on_outlined, Color(0xFF60A5FA), 'ACTIVE BATHING GHATS', '12 Districts Sectors Monitored'),
+                    _glassMetricTile(
+                      Icons.location_on_outlined,
+                      Color(0xFF60A5FA),
+                      'ACTIVE BATHING GHATS',
+                      '12 Districts Sectors Monitored',
+                    ),
                     const SizedBox(height: 8),
-                    _glassMetricTile(Icons.groups_outlined, Color(0xFF34D399), 'LIVE DEVOTEE CROWD', '24,340 dev Flow Calibrated'),
+                    _glassMetricTile(
+                      Icons.groups_outlined,
+                      Color(0xFF34D399),
+                      'LIVE DEVOTEE CROWD',
+                      '24,340 dev Flow Calibrated',
+                    ),
                     const SizedBox(height: 8),
-                    _glassMetricTile(Icons.videocam_outlined, Color(0xFFC084FC), 'ACTIVE AI VIDEO FEEDS', '112 streaming smart feeds'),
+                    _glassMetricTile(
+                      Icons.videocam_outlined,
+                      Color(0xFFC084FC),
+                      'ACTIVE AI VIDEO FEEDS',
+                      '112 streaming smart feeds',
+                    ),
                     const SizedBox(height: 8),
-                    _glassMetricTile(Icons.warning_amber_rounded, Color(0xFFFBBF24), 'NEURAL ALERTS CATALOGED', '2 Critical anomalies active'),
+                    _glassMetricTile(
+                      Icons.warning_amber_rounded,
+                      Color(0xFFFBBF24),
+                      'NEURAL ALERTS CATALOGED',
+                      '2 Critical anomalies active',
+                    ),
                     const SizedBox(height: 8),
-                    _glassMetricTile(Icons.shield_outlined, Color(0xFF22D3EE), 'ICCC SECURE NODE STATUS', 'Secured • 38ms latency', valueColor: const Color(0xFF34D399)),
+                    _glassMetricTile(
+                      Icons.shield_outlined,
+                      Color(0xFF22D3EE),
+                      'ICCC SECURE NODE STATUS',
+                      'Secured • 38ms latency',
+                      valueColor: const Color(0xFF34D399),
+                    ),
                   ],
                 ),
 
@@ -745,14 +891,35 @@ class _LeftSurveillancePane extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.only(top: 12),
                   decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                    border: Border(
+                      top: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.1),
+                      ),
+                    ),
                   ),
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Flexible(child: Text('Integrated Operations Center', overflow: TextOverflow.ellipsis, style: TextStyle(color: _AuthColors.slate400, fontSize: 10, fontWeight: FontWeight.w600))),
+                      Flexible(
+                        child: Text(
+                          'Integrated Operations Center',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: _AuthColors.slate400,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                       SizedBox(width: 8),
-                      Text('AP-ICCC NODE 04', style: TextStyle(color: _AuthColors.slate400, fontSize: 10, fontWeight: FontWeight.w700)),
+                      Text(
+                        'AP-ICCC NODE 04',
+                        style: TextStyle(
+                          color: _AuthColors.slate400,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -764,7 +931,13 @@ class _LeftSurveillancePane extends StatelessWidget {
     );
   }
 
-  Widget _glassMetricTile(IconData icon, Color iconColor, String label, String value, {Color valueColor = Colors.white}) {
+  Widget _glassMetricTile(
+    IconData icon,
+    Color iconColor,
+    String label,
+    String value, {
+    Color valueColor = Colors.white,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
@@ -790,11 +963,20 @@ class _LeftSurveillancePane extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(color: _AuthColors.slate400, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                  style: const TextStyle(
+                    color: _AuthColors.slate400,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
                 ),
                 Text(
                   value,
-                  style: TextStyle(color: valueColor, fontSize: 12, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: valueColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -851,7 +1033,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _msg = null;
     });
     try {
-      final res = await _api.post('/api/auth/forgot-password', data: {'email': email});
+      final res = await _api.post(
+        '/api/auth/forgot-password',
+        data: {'email': email},
+      );
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -888,10 +1073,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _msg = null;
     });
     try {
-      final res = await _api.post('/api/auth/verify-otp', data: {
-        'email': _emailCtrl.text.trim(),
-        'otp': otp,
-      });
+      final res = await _api.post(
+        '/api/auth/verify-otp',
+        data: {'email': _emailCtrl.text.trim(), 'otp': otp},
+      );
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -934,20 +1119,27 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _msg = null;
     });
     try {
-      final res = await _api.post('/api/auth/reset-password', data: {
-        'email': _emailCtrl.text.trim(),
-        'otp': _otpCtrl.text.trim(),
-        'newPassword': _passCtrl.text,
-      });
+      final res = await _api.post(
+        '/api/auth/reset-password',
+        data: {
+          'email': _emailCtrl.text.trim(),
+          'otp': _otpCtrl.text.trim(),
+          'newPassword': _passCtrl.text,
+        },
+      );
       if (!mounted) return;
       setState(() => _loading = false);
       if (res['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password reset successful. Please sign in.')),
+          const SnackBar(
+            content: Text('Password reset successful. Please sign in.'),
+          ),
         );
         Navigator.pop(context);
       } else {
-        setState(() => _err = res['error']?.toString() ?? 'Failed to reset password.');
+        setState(
+          () => _err = res['error']?.toString() ?? 'Failed to reset password.',
+        );
       }
     } catch (_) {
       if (!mounted) return;
@@ -972,7 +1164,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _AuthColors.slate200.withValues(alpha: 0.7)),
+                  border: Border.all(
+                    color: _AuthColors.slate200.withValues(alpha: 0.7),
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.35),
@@ -981,7 +1175,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 28),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 26,
+                  vertical: 28,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -995,9 +1192,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           decoration: BoxDecoration(
                             color: _AuthColors.navyPrimary,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: _AuthColors.slate200.withValues(alpha: 0.5)),
+                            border: Border.all(
+                              color: _AuthColors.slate200.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
                           ),
-                          child: const Icon(Icons.vpn_key_rounded, color: Colors.white, size: 22),
+                          child: const Icon(
+                            Icons.vpn_key_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         const Text(
@@ -1043,8 +1248,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 color: isCurrent
                                     ? _AuthColors.navyPrimary
                                     : isDone
-                                        ? AppColors.safeGreen
-                                        : _AuthColors.slate200,
+                                    ? AppColors.safeGreen
+                                    : _AuthColors.slate200,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             );
@@ -1054,8 +1259,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                     const SizedBox(height: 22),
 
-                    if (_err != null) _authAlertBanner(message: _err!, isError: true),
-                    if (_msg != null) _authAlertBanner(message: _msg!, isError: false),
+                    if (_err != null)
+                      _authAlertBanner(message: _err!, isError: true),
+                    if (_msg != null)
+                      _authAlertBanner(message: _msg!, isError: false),
 
                     if (_step == 1) ...[
                       _authFieldLabel('EMAIL ADDRESS'),
@@ -1067,7 +1274,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         onSubmitted: (_) => _sendOtp(),
                         decoration: _webAuthInputDecoration(
                           hint: 'officer@ap.gov.in',
-                          prefixIcon: const Icon(Icons.email_outlined, size: 18, color: _AuthColors.slate400),
+                          prefixIcon: const Icon(
+                            Icons.email_outlined,
+                            size: 18,
+                            color: _AuthColors.slate400,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -1077,19 +1288,33 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _AuthColors.navyPrimary,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
                           onPressed: _loading ? null : _sendOtp,
                           child: _loading
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
                               : const Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Flexible(child: Text('Request OTP', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+                                    Flexible(
+                                      child: Text(
+                                        'Request OTP',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
                                     SizedBox(width: 8),
                                     Icon(Icons.arrow_forward_rounded, size: 16),
                                   ],
@@ -1102,11 +1327,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         child: Text.rich(
                           TextSpan(
                             text: 'We sent a 6-digit OTP to ',
-                            style: const TextStyle(fontSize: 12.5, color: _AuthColors.slate500),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: _AuthColors.slate500,
+                            ),
                             children: [
                               TextSpan(
                                 text: _emailCtrl.text.trim(),
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: _AuthColors.slate900),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: _AuthColors.slate900,
+                                ),
                               ),
                               const TextSpan(text: '.'),
                             ],
@@ -1114,7 +1345,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      _authFieldLabel('ENTER OTP CODE', textAlign: TextAlign.center),
+                      _authFieldLabel(
+                        'ENTER OTP CODE',
+                        textAlign: TextAlign.center,
+                      ),
                       TextField(
                         controller: _otpCtrl,
                         enabled: !_loading,
@@ -1130,10 +1364,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           fontFamily: 'monospace',
                           color: _AuthColors.slate900,
                         ),
-                        decoration: _webAuthInputDecoration(hint: '------').copyWith(
-                          counterText: '',
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                        ),
+                        decoration: _webAuthInputDecoration(hint: '------')
+                            .copyWith(
+                              counterText: '',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 14,
+                              ),
+                            ),
                       ),
                       const SizedBox(height: 16),
                       SizedBox(
@@ -1142,19 +1380,33 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _AuthColors.navyPrimary,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
                           onPressed: _loading ? null : _verifyOtp,
                           child: _loading
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
                               : const Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Flexible(child: Text('Verify & Continue', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+                                    Flexible(
+                                      child: Text(
+                                        'Verify & Continue',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
                                     SizedBox(width: 8),
                                     Icon(Icons.arrow_forward_rounded, size: 16),
                                   ],
@@ -1166,13 +1418,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         onPressed: _loading
                             ? null
                             : () => setState(() {
-                                  _step = 1;
-                                  _err = null;
-                                  _msg = null;
-                                }),
+                                _step = 1;
+                                _err = null;
+                                _msg = null;
+                              }),
                         child: const Text(
                           'Change Email / Resend OTP',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _AuthColors.navyAccent),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _AuthColors.navyAccent,
+                          ),
                         ),
                       ),
                     ] else ...[
@@ -1184,14 +1440,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         textInputAction: TextInputAction.next,
                         decoration: _webAuthInputDecoration(
                           hint: '••••••••',
-                          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18, color: _AuthColors.slate400),
+                          prefixIcon: const Icon(
+                            Icons.lock_outline_rounded,
+                            size: 18,
+                            color: _AuthColors.slate400,
+                          ),
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _obscureNew ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                              _obscureNew
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
                               size: 18,
                               color: _AuthColors.slate400,
                             ),
-                            onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                            onPressed: () =>
+                                setState(() => _obscureNew = !_obscureNew),
                           ),
                         ),
                       ),
@@ -1205,14 +1468,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         onSubmitted: (_) => _resetPassword(),
                         decoration: _webAuthInputDecoration(
                           hint: '••••••••',
-                          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18, color: _AuthColors.slate400),
+                          prefixIcon: const Icon(
+                            Icons.lock_outline_rounded,
+                            size: 18,
+                            color: _AuthColors.slate400,
+                          ),
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                              _obscureConfirm
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
                               size: 18,
                               color: _AuthColors.slate400,
                             ),
-                            onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                            onPressed: () => setState(
+                              () => _obscureConfirm = !_obscureConfirm,
+                            ),
                           ),
                         ),
                       ),
@@ -1223,19 +1494,33 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _AuthColors.emerald600,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
                           onPressed: _loading ? null : _resetPassword,
                           child: _loading
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
                               : const Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Flexible(child: Text('Update Secure Password', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+                                    Flexible(
+                                      child: Text(
+                                        'Update Secure Password',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
                                     SizedBox(width: 8),
                                     Icon(Icons.lock_outline_rounded, size: 15),
                                   ],
@@ -1248,11 +1533,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       margin: const EdgeInsets.only(top: 18),
                       padding: const EdgeInsets.only(top: 12),
                       decoration: const BoxDecoration(
-                        border: Border(top: BorderSide(color: _AuthColors.slate100)),
+                        border: Border(
+                          top: BorderSide(color: _AuthColors.slate100),
+                        ),
                       ),
                       child: Center(
                         child: TextButton(
-                          onPressed: _loading ? null : () => Navigator.pop(context),
+                          onPressed: _loading
+                              ? null
+                              : () => Navigator.pop(context),
                           child: const Text(
                             'Return to Secure Login',
                             style: TextStyle(
@@ -1320,10 +1609,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _err = null;
     });
     try {
-      final res = await ApiService().post('/api/auth/change-password', data: {
-        'currentPassword': _curCtrl.text,
-        'newPassword': _newCtrl.text,
-      });
+      final res = await ApiService().post(
+        '/api/auth/change-password',
+        data: {'currentPassword': _curCtrl.text, 'newPassword': _newCtrl.text},
+      );
       if (!mounted) return;
       setState(() => _loading = false);
       if (res['success'] == true) {
@@ -1336,7 +1625,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           Navigator.pop(context);
         }
       } else {
-        setState(() => _err = res['error']?.toString() ?? 'Failed to update password');
+        setState(
+          () => _err = res['error']?.toString() ?? 'Failed to update password',
+        );
       }
     } catch (_) {
       if (!mounted) return;
@@ -1357,7 +1648,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               backgroundColor: Colors.transparent,
               foregroundColor: _AuthColors.slate900,
               elevation: 0,
-              title: const Text('Security Update', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              title: const Text(
+                'Security Update',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
             )
           : null,
       body: SafeArea(
@@ -1384,7 +1678,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.shield_outlined, color: Colors.white, size: 32),
+                    child: const Icon(
+                      Icons.shield_outlined,
+                      color: Colors.white,
+                      size: 32,
+                    ),
                   ),
                   const SizedBox(height: 18),
                   const Text(
@@ -1401,7 +1699,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   const Text(
                     'For security reasons, authorized personnel must change their temporary password upon first login.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: _AuthColors.slate600, height: 1.4),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: _AuthColors.slate600,
+                      height: 1.4,
+                    ),
                   ),
                   const SizedBox(height: 24),
 
@@ -1412,7 +1714,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       border: Border.all(color: _AuthColors.slate100),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+                          color: const Color(0xFF0F172A)
+                              .withValues(alpha: 0.06),
                           blurRadius: 24,
                           offset: const Offset(0, 10),
                         ),
@@ -1422,7 +1725,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (_err != null) _authAlertBanner(message: _err!, isError: true),
+                        if (_err != null)
+                          _authAlertBanner(message: _err!, isError: true),
 
                         _authFieldLabel('TEMPORARY PASSWORD'),
                         TextField(
@@ -1433,14 +1737,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           decoration: _webAuthInputDecoration(
                             hint: 'Enter current password',
                             focusColor: AppColors.govTeal,
-                            prefixIcon: const Icon(Icons.vpn_key_outlined, size: 18, color: _AuthColors.slate400),
+                            prefixIcon: const Icon(
+                              Icons.vpn_key_outlined,
+                              size: 18,
+                              color: _AuthColors.slate400,
+                            ),
                             suffixIcon: IconButton(
                               icon: Icon(
-                                _obscureCur ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                _obscureCur
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
                                 size: 18,
                                 color: _AuthColors.slate400,
                               ),
-                              onPressed: () => setState(() => _obscureCur = !_obscureCur),
+                              onPressed: () =>
+                                  setState(() => _obscureCur = !_obscureCur),
                             ),
                           ),
                         ),
@@ -1455,14 +1766,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           decoration: _webAuthInputDecoration(
                             hint: 'Create new secure password',
                             focusColor: AppColors.govTeal,
-                            prefixIcon: const Icon(Icons.shield_outlined, size: 18, color: _AuthColors.slate400),
+                            prefixIcon: const Icon(
+                              Icons.shield_outlined,
+                              size: 18,
+                              color: _AuthColors.slate400,
+                            ),
                             suffixIcon: IconButton(
                               icon: Icon(
-                                _obscureNew ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                _obscureNew
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
                                 size: 18,
                                 color: _AuthColors.slate400,
                               ),
-                              onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                              onPressed: () =>
+                                  setState(() => _obscureNew = !_obscureNew),
                             ),
                           ),
                         ),
@@ -1478,14 +1796,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           decoration: _webAuthInputDecoration(
                             hint: 'Confirm new password',
                             focusColor: AppColors.govTeal,
-                            prefixIcon: const Icon(Icons.shield_outlined, size: 18, color: _AuthColors.slate400),
+                            prefixIcon: const Icon(
+                              Icons.shield_outlined,
+                              size: 18,
+                              color: _AuthColors.slate400,
+                            ),
                             suffixIcon: IconButton(
                               icon: Icon(
-                                _obscureConf ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                _obscureConf
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
                                 size: 18,
                                 color: _AuthColors.slate400,
                               ),
-                              onPressed: () => setState(() => _obscureConf = !_obscureConf),
+                              onPressed: () =>
+                                  setState(() => _obscureConf = !_obscureConf),
                             ),
                           ),
                         ),
@@ -1499,7 +1824,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             borderRadius: BorderRadius.circular(8),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.govGreen.withValues(alpha: 0.25),
+                                color: AppColors.govGreen.withValues(
+                                  alpha: 0.25,
+                                ),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),
@@ -1511,12 +1838,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               shadowColor: Colors.transparent,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                             onPressed: _loading ? null : _submit,
                             child: Text(
-                              _loading ? 'Updating Security Credentials...' : 'Update Password & Continue',
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                              _loading
+                                  ? 'Updating Security Credentials...'
+                                  : 'Update Password & Continue',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),

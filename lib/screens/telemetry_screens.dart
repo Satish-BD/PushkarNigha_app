@@ -63,7 +63,11 @@ Widget _govHeaderBanner({
       borderRadius: BorderRadius.circular(8),
       border: Border.all(color: AppColors.govBorder),
       boxShadow: const [
-        BoxShadow(color: Color(0x0D000000), blurRadius: 3, offset: Offset(0, 1)),
+        BoxShadow(
+          color: Color(0x0D000000),
+          blurRadius: 3,
+          offset: Offset(0, 1),
+        ),
       ],
     ),
     child: isWide || trailing == null
@@ -71,19 +75,12 @@ Widget _govHeaderBanner({
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(child: textBlock),
-              if (trailing != null) ...[
-                const SizedBox(width: 12),
-                trailing,
-              ],
+              if (trailing != null) ...[const SizedBox(width: 12), trailing],
             ],
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              textBlock,
-              const SizedBox(height: 10),
-              trailing,
-            ],
+            children: [textBlock, const SizedBox(height: 10), trailing],
           ),
   );
 }
@@ -96,7 +93,10 @@ Widget _kpiTile({
   bool compact = false,
 }) {
   return Container(
-    padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 18, vertical: compact ? 14 : 16),
+    padding: EdgeInsets.symmetric(
+      horizontal: compact ? 14 : 18,
+      vertical: compact ? 14 : 16,
+    ),
     decoration: _govCardDecoration(),
     child: Row(
       children: [
@@ -228,7 +228,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
   String _formatTimestamp(String value) {
     if (value.isEmpty) return '--';
     final d = DateTime.tryParse(value);
-    return d == null ? value : DateFormat('dd MMM yyyy, hh:mm a').format(d.toLocal());
+    return d == null
+        ? value
+        : DateFormat('dd MMM yyyy, hh:mm a').format(d.toLocal());
   }
 
   Future<void> _fetch() async {
@@ -249,19 +251,23 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final seen = <String>{};
     final combined = <AlertItem>[];
     for (final a in [...socket.alerts, ..._items]) {
-      final key = a.id.isNotEmpty ? a.id : '${a.cameraId}_${a.createdAt}_${a.message}';
+      final key = a.id.isNotEmpty
+          ? a.id
+          : '${a.cameraId}_${a.createdAt}_${a.message}';
       if (seen.add(key)) {
         final isResolved = a.resolved || _locallyResolved.contains(a.id);
-        combined.add(AlertItem(
-          id: a.id,
-          cameraId: a.cameraId,
-          cameraName: a.cameraName,
-          cameraLocation: a.cameraLocation,
-          message: a.message,
-          severity: a.severity,
-          resolved: isResolved,
-          createdAt: a.createdAt,
-        ));
+        combined.add(
+          AlertItem(
+            id: a.id,
+            cameraId: a.cameraId,
+            cameraName: a.cameraName,
+            cameraLocation: a.cameraLocation,
+            message: a.message,
+            severity: a.severity,
+            resolved: isResolved,
+            createdAt: a.createdAt,
+          ),
+        );
       }
     }
     return combined;
@@ -284,7 +290,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final activeCount = allAlerts.where((a) => !a.resolved).length;
     final resolvedCount = allAlerts.where((a) => a.resolved).length;
     final filteredAlerts = allAlerts
-        .where((a) => _filter == 'All' || (_filter == 'Resolved' ? a.resolved : !a.resolved))
+        .where(
+          (a) =>
+              _filter == 'All' ||
+              (_filter == 'Resolved' ? a.resolved : !a.resolved),
+        )
         .toList();
 
     return RefreshIndicator(
@@ -298,10 +308,18 @@ class _AlertsScreenState extends State<AlertsScreen> {
             isWide: isWide,
             trailing: TextButton.icon(
               onPressed: _fetch,
-              icon: const Icon(Icons.refresh, size: 15, color: AppColors.govTeal),
+              icon: const Icon(
+                Icons.refresh,
+                size: 15,
+                color: AppColors.govTeal,
+              ),
               label: const Text(
                 'Refresh',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.govTeal),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.govTeal,
+                ),
               ),
             ),
           ),
@@ -377,23 +395,34 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   children: [
                     const Text(
                       'Incident Log',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.govText),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.govText,
+                      ),
                     ),
                     SegmentedButton<String>(
                       showSelectedIcon: false,
                       style: ButtonStyle(
                         visualDensity: VisualDensity.compact,
                         textStyle: WidgetStateProperty.all(
-                          const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       segments: const [
                         ButtonSegment(value: 'All', label: Text('All')),
                         ButtonSegment(value: 'Active', label: Text('Active')),
-                        ButtonSegment(value: 'Resolved', label: Text('Resolved')),
+                        ButtonSegment(
+                          value: 'Resolved',
+                          label: Text('Resolved'),
+                        ),
                       ],
                       selected: {_filter},
-                      onSelectionChanged: (v) => setState(() => _filter = v.first),
+                      onSelectionChanged: (v) =>
+                          setState(() => _filter = v.first),
                     ),
                   ],
                 ),
@@ -406,7 +435,13 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         children: [
                           CircularProgressIndicator(color: AppColors.govTeal),
                           SizedBox(height: 10),
-                          Text('Loading alerts...', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
+                          Text(
+                            'Loading alerts...',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -416,14 +451,27 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     padding: EdgeInsets.symmetric(vertical: 36),
                     child: Column(
                       children: [
-                        Icon(Icons.check_circle_outline, size: 42, color: Color(0xFFCBD5E1)),
+                        Icon(
+                          Icons.check_circle_outline,
+                          size: 42,
+                          color: Color(0xFFCBD5E1),
+                        ),
                         SizedBox(height: 10),
-                        Text('No active alerts', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.govMuted)),
+                        Text(
+                          'No active alerts',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.govMuted,
+                          ),
+                        ),
                         SizedBox(height: 4),
                         Text(
                           'All ghat sectors are operating within normal parameters.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF94A3B8),
+                          ),
                         ),
                       ],
                     ),
@@ -437,18 +485,29 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     itemBuilder: (context, i) {
                       final a = filteredAlerts[i];
                       final sevUpper = a.severity.toUpperCase();
-                      final isHigh = sevUpper == 'CRITICAL' || sevUpper == 'HIGH' || sevUpper == 'STAMPEDE_RISK';
-                      final variant = a.resolved ? 'safe' : isHigh ? 'critical' : 'busy';
+                      final isHigh =
+                          sevUpper == 'CRITICAL' ||
+                          sevUpper == 'HIGH' ||
+                          sevUpper == 'STAMPEDE_RISK';
+                      final variant = a.resolved
+                          ? 'safe'
+                          : isHigh
+                          ? 'critical'
+                          : 'busy';
                       final accent = a.resolved
                           ? AppColors.safeGreen
                           : isHigh
-                              ? AppColors.critRed
-                              : AppColors.busyOrange;
-                      final locationLabel = (a.cameraLocation != null && a.cameraLocation!.isNotEmpty)
+                          ? AppColors.critRed
+                          : AppColors.busyOrange;
+                      final locationLabel =
+                          (a.cameraLocation != null &&
+                              a.cameraLocation!.isNotEmpty)
                           ? a.cameraLocation!
                           : (a.cameraName != null && a.cameraName!.isNotEmpty)
-                              ? a.cameraName!
-                              : (a.cameraId.isNotEmpty ? a.cameraId : 'Unknown Location');
+                          ? a.cameraName!
+                          : (a.cameraId.isNotEmpty
+                                ? a.cameraId
+                                : 'Unknown Location');
 
                       return Container(
                         decoration: BoxDecoration(
@@ -464,28 +523,40 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                 width: 4,
                                 decoration: BoxDecoration(
                                   color: accent,
-                                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(6)),
+                                  borderRadius: const BorderRadius.horizontal(
+                                    left: Radius.circular(6),
+                                  ),
                                 ),
                               ),
                               Expanded(
                                 child: Padding(
                                   padding: const EdgeInsets.all(12),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Wrap(
                                               spacing: 8,
                                               runSpacing: 4,
-                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
                                               children: [
                                                 Icon(
-                                                  a.resolved ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+                                                  a.resolved
+                                                      ? Icons
+                                                            .check_circle_outline
+                                                      : Icons
+                                                            .warning_amber_rounded,
                                                   size: 15,
-                                                  color: a.resolved ? AppColors.transportEmerald : accent,
+                                                  color: a.resolved
+                                                      ? AppColors
+                                                            .transportEmerald
+                                                      : accent,
                                                 ),
                                                 Text(
                                                   locationLabel,
@@ -495,7 +566,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                                     color: AppColors.govText,
                                                   ),
                                                 ),
-                                                _tableRiskBadge(sevUpper, variant),
+                                                _tableRiskBadge(
+                                                  sevUpper,
+                                                  variant,
+                                                ),
                                               ],
                                             ),
                                             const SizedBox(height: 5),
@@ -510,7 +584,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                             const SizedBox(height: 6),
                                             Row(
                                               children: [
-                                                const Icon(Icons.access_time, size: 11, color: Color(0xFF94A3B8)),
+                                                const Icon(
+                                                  Icons.access_time,
+                                                  size: 11,
+                                                  color: Color(0xFF94A3B8),
+                                                ),
                                                 const SizedBox(width: 4),
                                                 Text(
                                                   _formatTimestamp(a.createdAt),
@@ -531,18 +609,36 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: AppColors.govGreen,
                                             foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
                                           ),
-                                          onPressed: () => _handleResolve(socket, a),
-                                          child: const Text('Resolve', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                          onPressed: () =>
+                                              _handleResolve(socket, a),
+                                          child: const Text(
+                                            'Resolve',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                         )
                                       else
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFF0FDF4),
-                                            borderRadius: BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: const Text(
                                             'RESOLVED',
@@ -597,10 +693,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Future<void> _fetchHistory() async {
     if (mounted) setState(() => _loading = true);
     try {
-      final res = await ApiService().get('/api/analytics', query: {'limit': 50});
+      final res = await ApiService().get(
+        '/api/analytics',
+        query: {'limit': 50},
+      );
       final raw = res['analytics'] ?? res['history'];
       if (raw is List && mounted) {
-        _history = raw.whereType<Map<String, dynamic>>().map(AnalyticsRecord.fromJson).toList();
+        _history = raw
+            .whereType<Map<String, dynamic>>()
+            .map(AnalyticsRecord.fromJson)
+            .toList();
       }
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
@@ -613,7 +715,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   String _formatTimestamp(String raw) {
     if (raw.isEmpty) return '--';
     final d = DateTime.tryParse(raw);
-    return d == null ? raw : DateFormat('dd/MM/yyyy, hh:mm:ss a').format(d.toLocal());
+    return d == null
+        ? raw
+        : DateFormat('dd/MM/yyyy, hh:mm:ss a').format(d.toLocal());
   }
 
   @override
@@ -632,13 +736,38 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     final livePeopleVal = latest?.totalPeople ?? socket.summary.totalPeople;
     final uniqueVal = latest?.uniquePeople ?? socket.summary.uniquePeople;
-    final riskVal = '${(((latest?.riskScore ?? socket.summary.averageRisk)) * 100).toStringAsFixed(0)}%';
+    final riskVal =
+        '${(((latest?.riskScore ?? socket.summary.averageRisk)) * 100).toStringAsFixed(0)}%';
 
     final kpiTiles = [
-      _kpiTile(label: 'Live People', value: '$livePeopleVal', icon: Icons.people_outline, color: AppColors.govGreen, compact: width < 640),
-      _kpiTile(label: 'Unique Persons', value: '$uniqueVal', icon: Icons.bar_chart, color: AppColors.govTeal, compact: width < 640),
-      _kpiTile(label: 'Risk Score', value: riskVal, icon: Icons.trending_up, color: AppColors.warnOrange, compact: width < 640),
-      _kpiTile(label: 'Total Sessions', value: '${records.length}', icon: Icons.analytics_outlined, color: AppColors.govSecondary, compact: width < 640),
+      _kpiTile(
+        label: 'Live People',
+        value: '$livePeopleVal',
+        icon: Icons.people_outline,
+        color: AppColors.govGreen,
+        compact: width < 640,
+      ),
+      _kpiTile(
+        label: 'Unique Persons',
+        value: '$uniqueVal',
+        icon: Icons.bar_chart,
+        color: AppColors.govTeal,
+        compact: width < 640,
+      ),
+      _kpiTile(
+        label: 'Risk Score',
+        value: riskVal,
+        icon: Icons.trending_up,
+        color: AppColors.warnOrange,
+        compact: width < 640,
+      ),
+      _kpiTile(
+        label: 'Total Sessions',
+        value: '${records.length}',
+        icon: Icons.analytics_outlined,
+        color: AppColors.govSecondary,
+        compact: width < 640,
+      ),
     ];
 
     return RefreshIndicator(
@@ -652,10 +781,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             isWide: isWide,
             trailing: TextButton.icon(
               onPressed: () => _refreshAll(socket),
-              icon: const Icon(Icons.refresh, size: 15, color: AppColors.govTeal),
+              icon: const Icon(
+                Icons.refresh,
+                size: 15,
+                color: AppColors.govTeal,
+              ),
               label: const Text(
                 'Refresh',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.govTeal),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.govTeal,
+                ),
               ),
             ),
           ),
@@ -824,11 +961,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             children: [
               Text(
                 'Recent Session Telemetry (Total People)',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.govText),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.govText,
+                ),
               ),
               Text(
                 'LATEST 8 SESSIONS',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF94A3B8), letterSpacing: 0.8),
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF94A3B8),
+                  letterSpacing: 0.8,
+                ),
               ),
             ],
           ),
@@ -840,18 +986,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: false,
-                  getDrawingHorizontalLine: (_) => const FlLine(color: Color(0xFFF1F5F9), strokeWidth: 1),
+                  getDrawingHorizontalLine: (_) =>
+                      const FlLine(color: Color(0xFFF1F5F9), strokeWidth: 1),
                 ),
                 titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 36,
                       getTitlesWidget: (val, _) => Text(
                         val.toInt().toString(),
-                        style: const TextStyle(fontSize: 10, color: AppColors.govMuted, fontFamily: 'monospace'),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.govMuted,
+                          fontFamily: 'monospace',
+                        ),
                       ),
                     ),
                   ),
@@ -860,12 +1015,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       showTitles: true,
                       getTitlesWidget: (val, _) {
                         final idx = val.toInt();
-                        if (idx < 0 || idx >= chartItems.length) return const SizedBox.shrink();
+                        if (idx < 0 || idx >= chartItems.length)
+                          return const SizedBox.shrink();
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
                             '#${idx + 1}',
-                            style: const TextStyle(fontSize: 10, color: AppColors.govMuted, fontFamily: 'monospace'),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.govMuted,
+                              fontFamily: 'monospace',
+                            ),
                           ),
                         );
                       },
@@ -878,8 +1038,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   final barColor = r.riskScore > 0.7
                       ? AppColors.critRed
                       : r.riskScore > 0.4
-                          ? AppColors.busyOrange
-                          : AppColors.govTeal;
+                      ? AppColors.busyOrange
+                      : AppColors.govTeal;
                   return BarChartGroupData(
                     x: e.key,
                     barRods: [
@@ -887,7 +1047,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         toY: r.totalPeople.toDouble(),
                         color: barColor,
                         width: 18,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(4),
+                        ),
                       ),
                     ],
                   );
@@ -920,22 +1082,38 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               children: [
                 const Text(
                   'Analytics History (from YOLO AI)',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.govText),
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.govText,
+                  ),
                 ),
                 SegmentedButton<bool>(
                   showSelectedIcon: false,
                   style: ButtonStyle(
                     visualDensity: VisualDensity.compact,
                     textStyle: WidgetStateProperty.all(
-                      const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                      const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   segments: const [
-                    ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 14), label: Text('Cards')),
-                    ButtonSegment(value: true, icon: Icon(Icons.table_rows_outlined, size: 14), label: Text('Table')),
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.view_agenda_outlined, size: 14),
+                      label: Text('Cards'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.table_rows_outlined, size: 14),
+                      label: Text('Table'),
+                    ),
                   ],
                   selected: {showTable},
-                  onSelectionChanged: (v) => setState(() => _preferTableView = v.first),
+                  onSelectionChanged: (v) =>
+                      setState(() => _preferTableView = v.first),
                 ),
               ],
             ),
@@ -948,7 +1126,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   children: [
                     CircularProgressIndicator(color: AppColors.govTeal),
                     SizedBox(height: 10),
-                    Text('Loading analytics...', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
+                    Text(
+                      'Loading analytics...',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                    ),
                   ],
                 ),
               ),
@@ -958,9 +1139,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               padding: EdgeInsets.symmetric(horizontal: 20, vertical: 38),
               child: Column(
                 children: [
-                  Text('No analytics data yet', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.govMuted)),
+                  Text(
+                    'No analytics data yet',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.govMuted,
+                    ),
+                  ),
                   SizedBox(height: 4),
-                  Text('Start app.py to begin streaming AI telemetry.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                  Text(
+                    'Start app.py to begin streaming AI telemetry.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
                 ],
               ),
             )
@@ -968,7 +1159,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+                headingRowColor: WidgetStateProperty.all(
+                  const Color(0xFFF8FAFC),
+                ),
                 headingRowHeight: 42,
                 dataRowMinHeight: 46,
                 dataRowMaxHeight: 54,
@@ -986,17 +1179,78 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 rows: history.asMap().entries.map((entry) {
                   final i = entry.key;
                   final r = entry.value;
-                  final variant = r.riskScore > 0.7 ? 'critical' : r.riskScore > 0.4 ? 'busy' : 'safe';
+                  final variant = r.riskScore > 0.7
+                      ? 'critical'
+                      : r.riskScore > 0.4
+                      ? 'busy'
+                      : 'safe';
                   return DataRow(
                     cells: [
-                      DataCell(Text('${i + 1}', style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontFamily: 'monospace'))),
-                      DataCell(Text(_formatTimestamp(r.timestamp), style: const TextStyle(fontSize: 11.5, color: AppColors.govMuted, fontFamily: 'monospace'))),
-                      DataCell(Text('${r.totalPeople}', style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'monospace'))),
-                      DataCell(Text('${r.uniquePeople}', style: const TextStyle(fontFamily: 'monospace'))),
-                      DataCell(Text('${r.maleCount}', style: const TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.w700))),
-                      DataCell(Text('${r.femaleCount}', style: const TextStyle(color: Color(0xFFDB2777), fontWeight: FontWeight.w700))),
-                      DataCell(Text('${r.unknownGender}', style: const TextStyle(color: Color(0xFF94A3B8)))),
-                      DataCell(_tableRiskBadge('${(r.riskScore * 100).toStringAsFixed(0)}%', variant)),
+                      DataCell(
+                        Text(
+                          '${i + 1}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF94A3B8),
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          _formatTimestamp(r.timestamp),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.govMuted,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${r.totalPeople}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${r.uniquePeople}',
+                          style: const TextStyle(fontFamily: 'monospace'),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${r.maleCount}',
+                          style: const TextStyle(
+                            color: Color(0xFF2563EB),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${r.femaleCount}',
+                          style: const TextStyle(
+                            color: Color(0xFFDB2777),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${r.unknownGender}',
+                          style: const TextStyle(color: Color(0xFF94A3B8)),
+                        ),
+                      ),
+                      DataCell(
+                        _tableRiskBadge(
+                          '${(r.riskScore * 100).toStringAsFixed(0)}%',
+                          variant,
+                        ),
+                      ),
                     ],
                   );
                 }).toList(),
@@ -1011,7 +1265,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final r = history[index];
-                final variant = r.riskScore > 0.7 ? 'critical' : r.riskScore > 0.4 ? 'busy' : 'safe';
+                final variant = r.riskScore > 0.7
+                    ? 'critical'
+                    : r.riskScore > 0.4
+                    ? 'busy'
+                    : 'safe';
                 return Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -1027,23 +1285,70 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         children: [
                           Text(
                             '#${index + 1} · ${r.cameraId}',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.govText, fontFamily: 'monospace'),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.govText,
+                              fontFamily: 'monospace',
+                            ),
                           ),
-                          _tableRiskBadge('${(r.riskScore * 100).toStringAsFixed(0)}%', variant),
+                          _tableRiskBadge(
+                            '${(r.riskScore * 100).toStringAsFixed(0)}%',
+                            variant,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(_formatTimestamp(r.timestamp), style: const TextStyle(fontSize: 11, color: AppColors.govMuted, fontFamily: 'monospace')),
+                      Text(
+                        _formatTimestamp(r.timestamp),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.govMuted,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 12,
                         runSpacing: 4,
                         children: [
-                          Text('Total: ${r.totalPeople}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                          Text('Unique: ${r.uniquePeople}', style: const TextStyle(fontSize: 12, color: AppColors.govSecondary)),
-                          Text('Male: ${r.maleCount}', style: const TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w700)),
-                          Text('Female: ${r.femaleCount}', style: const TextStyle(fontSize: 12, color: Color(0xFFDB2777), fontWeight: FontWeight.w700)),
-                          Text('Unknown: ${r.unknownGender}', style: const TextStyle(fontSize: 12, color: AppColors.govMuted)),
+                          Text(
+                            'Total: ${r.totalPeople}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Unique: ${r.uniquePeople}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.govSecondary,
+                            ),
+                          ),
+                          Text(
+                            'Male: ${r.maleCount}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF2563EB),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Female: ${r.femaleCount}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFDB2777),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Unknown: ${r.unknownGender}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.govMuted,
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -1117,13 +1422,18 @@ class _CamerasScreenState extends State<CamerasScreen> {
     });
 
     try {
-      final res = await ApiService().post('/api/cameras', data: {
-        'cameraId': camId.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
-        'name': name,
-        'location': loc,
-        'rtspUrl': _rtspCtrl.text.trim().isEmpty ? null : _rtspCtrl.text.trim(),
-        'status': 'active',
-      });
+      final res = await ApiService().post(
+        '/api/cameras',
+        data: {
+          'cameraId': camId.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
+          'name': name,
+          'location': loc,
+          'rtspUrl': _rtspCtrl.text.trim().isEmpty
+              ? null
+              : _rtspCtrl.text.trim(),
+          'status': 'active',
+        },
+      );
       if (!mounted) return;
       if (res['success'] == true) {
         _idCtrl.clear();
@@ -1138,7 +1448,10 @@ class _CamerasScreenState extends State<CamerasScreen> {
       } else {
         setState(() {
           _formStatusType = 'error';
-          _formStatusMessage = res['message']?.toString() ?? res['error']?.toString() ?? 'Failed to register camera.';
+          _formStatusMessage =
+              res['message']?.toString() ??
+              res['error']?.toString() ??
+              'Failed to register camera.';
         });
       }
     } catch (_) {
@@ -1155,13 +1468,16 @@ class _CamerasScreenState extends State<CamerasScreen> {
 
   Future<void> _startSimulator() async {
     try {
-      await ApiService().post('/api/cameras', data: {
-        'cameraId': 'local_webcam',
-        'name': 'ICCC Local Webcam Stream',
-        'location': 'Command Center Desk 1',
-        'rtspUrl': 'webcam://stream',
-        'status': 'active',
-      });
+      await ApiService().post(
+        '/api/cameras',
+        data: {
+          'cameraId': 'local_webcam',
+          'name': 'ICCC Local Webcam Stream',
+          'location': 'Command Center Desk 1',
+          'rtspUrl': 'webcam://stream',
+          'status': 'active',
+        },
+      );
       if (!mounted) return;
       context.read<SocketProvider>().fetchData();
       setState(() => _isSimulatorActive = true);
@@ -1173,7 +1489,9 @@ class _CamerasScreenState extends State<CamerasScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not register local_webcam simulator node.')),
+          const SnackBar(
+            content: Text('Could not register local_webcam simulator node.'),
+          ),
         );
       }
     }
@@ -1185,7 +1503,12 @@ class _CamerasScreenState extends State<CamerasScreen> {
     final male = (total * 0.55).floor();
     final female = (total * 0.40).floor();
     final unknown = total - male - female;
-    final risk = double.parse((total > 15 ? 0.75 + _rng.nextDouble() * 0.15 : 0.15 + _rng.nextDouble() * 0.2).toStringAsFixed(2));
+    final risk = double.parse(
+      (total > 15
+              ? 0.75 + _rng.nextDouble() * 0.15
+              : 0.15 + _rng.nextDouble() * 0.2)
+          .toStringAsFixed(2),
+    );
 
     if (mounted) {
       setState(() {
@@ -1198,15 +1521,18 @@ class _CamerasScreenState extends State<CamerasScreen> {
     }
 
     try {
-      await ApiService().post('/api/update', data: {
-        'camera_id': 'local_webcam',
-        'total_people': total,
-        'unique_people': unique,
-        'male_count': male,
-        'female_count': female,
-        'unknown_gender': unknown,
-        'risk_score': risk,
-      });
+      await ApiService().post(
+        '/api/update',
+        data: {
+          'camera_id': 'local_webcam',
+          'total_people': total,
+          'unique_people': unique,
+          'male_count': male,
+          'female_count': female,
+          'unknown_gender': unknown,
+          'risk_score': risk,
+        },
+      );
     } catch (_) {}
   }
 
@@ -1244,8 +1570,19 @@ class _CamerasScreenState extends State<CamerasScreen> {
             isWide: width >= 720,
             trailing: TextButton.icon(
               onPressed: socket.fetchData,
-              icon: const Icon(Icons.refresh, size: 15, color: AppColors.govTeal),
-              label: const Text('Refresh Data', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.govTeal)),
+              icon: const Icon(
+                Icons.refresh,
+                size: 15,
+                color: AppColors.govTeal,
+              ),
+              label: const Text(
+                'Refresh Data',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.govTeal,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -1278,20 +1615,36 @@ class _CamerasScreenState extends State<CamerasScreen> {
         children: [
           Container(
             padding: const EdgeInsets.only(bottom: 12),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9)))),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Active Pipeline Feeds', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.govText)),
+                const Text(
+                  'Active Pipeline Feeds',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.govText,
+                  ),
+                ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.govTeal.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     '${cameras.length} Active Feeds',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.govTeal),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.govTeal,
+                    ),
                   ),
                 ),
               ],
@@ -1303,11 +1656,25 @@ class _CamerasScreenState extends State<CamerasScreen> {
               padding: EdgeInsets.symmetric(vertical: 34),
               child: Column(
                 children: [
-                  Icon(Icons.videocam_off_outlined, size: 40, color: Color(0xFFCBD5E1)),
+                  Icon(
+                    Icons.videocam_off_outlined,
+                    size: 40,
+                    color: Color(0xFFCBD5E1),
+                  ),
                   SizedBox(height: 10),
-                  Text('No cameras registered', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.govMuted)),
+                  Text(
+                    'No cameras registered',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppColors.govMuted,
+                    ),
+                  ),
                   SizedBox(height: 4),
-                  Text('Use the registration form or turn on the local simulator.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                  Text(
+                    'Use the registration form or turn on the local simulator.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
                 ],
               ),
             )
@@ -1318,7 +1685,12 @@ class _CamerasScreenState extends State<CamerasScreen> {
                 return Wrap(
                   spacing: 12,
                   runSpacing: 12,
-                  children: cameras.map((c) => SizedBox(width: itemW, child: _cameraFeedCard(c))).toList(),
+                  children: cameras
+                      .map(
+                        (c) =>
+                            SizedBox(width: itemW, child: _cameraFeedCard(c)),
+                      )
+                      .toList(),
                 );
               },
             )
@@ -1341,8 +1713,8 @@ class _CamerasScreenState extends State<CamerasScreen> {
     final variant = statusLower == 'critical'
         ? 'critical'
         : statusLower == 'warning' || statusLower == 'inactive'
-            ? 'busy'
-            : 'safe';
+        ? 'busy'
+        : 'safe';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1375,33 +1747,63 @@ class _CamerasScreenState extends State<CamerasScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(c.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.govText)),
+          Text(
+            c.name,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.govText,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(c.location, style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8), fontFamily: 'monospace')),
+          Text(
+            c.location,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: Color(0xFF94A3B8),
+              fontFamily: 'monospace',
+            ),
+          ),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.only(top: 10),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.govBorder))),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.govBorder)),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Text(
-                    (c.rtspUrl != null && c.rtspUrl!.isNotEmpty) ? c.rtspUrl! : 'Simulated AI Feed',
+                    (c.rtspUrl != null && c.rtspUrl!.isNotEmpty)
+                        ? c.rtspUrl!
+                        : 'Simulated AI Feed',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.govMuted, fontFamily: 'monospace'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.govMuted,
+                      fontFamily: 'monospace',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE2E8F0),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     '${c.peopleCount} live',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.govSecondary, fontFamily: 'monospace'),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.govSecondary,
+                      fontFamily: 'monospace',
+                    ),
                   ),
                 ),
               ],
@@ -1418,10 +1820,14 @@ class _CamerasScreenState extends State<CamerasScreen> {
     final viewport = Container(
       height: 168,
       decoration: BoxDecoration(
-        color: _isSimulatorActive ? const Color(0xFF071827) : const Color(0xFFF8FAFC),
+        color: _isSimulatorActive
+            ? const Color(0xFF071827)
+            : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: _isSimulatorActive ? AppColors.govTeal : AppColors.govBorderStrong,
+          color: _isSimulatorActive
+              ? AppColors.govTeal
+              : AppColors.govBorderStrong,
         ),
       ),
       child: _isSimulatorActive
@@ -1450,7 +1856,10 @@ class _CamerasScreenState extends State<CamerasScreen> {
                           _hudStat('PEOPLE', '$_simTotal'),
                           _hudStat('UNIQUE', '$_simUnique'),
                           _hudStat('M / F', '$_simMale / $_simFemale'),
-                          _hudStat('RISK', '${(_simRisk * 100).toStringAsFixed(0)}%'),
+                          _hudStat(
+                            'RISK',
+                            '${(_simRisk * 100).toStringAsFixed(0)}%',
+                          ),
                         ],
                       ),
                     ],
@@ -1460,14 +1869,22 @@ class _CamerasScreenState extends State<CamerasScreen> {
                   top: 10,
                   left: 10,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.critRed,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Text(
                       'LIVE STREAMING',
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 1.0),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: 1.0,
+                      ),
                     ),
                   ),
                 ),
@@ -1477,9 +1894,20 @@ class _CamerasScreenState extends State<CamerasScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.camera_alt_outlined, size: 32, color: Color(0xFFCBD5E1)),
+                  Icon(
+                    Icons.camera_alt_outlined,
+                    size: 32,
+                    color: Color(0xFFCBD5E1),
+                  ),
                   SizedBox(height: 8),
-                  Text('Stream Standby', style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8), fontFamily: 'monospace')),
+                  Text(
+                    'Stream Standby',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF94A3B8),
+                      fontFamily: 'monospace',
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1498,9 +1926,25 @@ class _CamerasScreenState extends State<CamerasScreen> {
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('PIPELINE NODE', style: TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8), fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+              Text(
+                'PIPELINE NODE',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: Color(0xFF94A3B8),
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               SizedBox(height: 3),
-              Text('local_webcam', style: TextStyle(fontSize: 12.5, color: AppColors.govSecondary, fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+              Text(
+                'local_webcam',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.govSecondary,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
         ),
@@ -1512,7 +1956,9 @@ class _CamerasScreenState extends State<CamerasScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [AppColors.govGreen, AppColors.govTeal]),
+                gradient: const LinearGradient(
+                  colors: [AppColors.govGreen, AppColors.govTeal],
+                ),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Row(
@@ -1520,7 +1966,14 @@ class _CamerasScreenState extends State<CamerasScreen> {
                 children: [
                   Icon(Icons.play_arrow, size: 16, color: Colors.white),
                   SizedBox(width: 6),
-                  Text('Activate Webcam Feed', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(
+                    'Activate Webcam Feed',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1532,11 +1985,16 @@ class _CamerasScreenState extends State<CamerasScreen> {
               foregroundColor: const Color(0xFFB91C1C),
               side: const BorderSide(color: Color(0xFFFECACA)),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: _stopSimulator,
             icon: const Icon(Icons.stop_circle_outlined, size: 16),
-            label: const Text('Shutdown Stream Node', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            label: const Text(
+              'Shutdown Stream Node',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
           ),
       ],
     );
@@ -1549,12 +2007,20 @@ class _CamerasScreenState extends State<CamerasScreen> {
         children: [
           const Text(
             'Command Center WebCam Stream (Simulator)',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.govText),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.govText,
+            ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Demonstrate live capabilities without launching a Python GPU environment. Activating the simulator posts mock YOLO crowd counters to /api/update.',
-            style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8), height: 1.4),
+            style: TextStyle(
+              fontSize: 12,
+              color: Color(0xFF94A3B8),
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 14),
           if (twoCol)
@@ -1580,8 +2046,24 @@ class _CamerasScreenState extends State<CamerasScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8), fontFamily: 'monospace', fontWeight: FontWeight.w700)),
-        Text(value, style: const TextStyle(fontSize: 15, color: Colors.white, fontFamily: 'monospace', fontWeight: FontWeight.w800)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 9,
+            color: Color(0xFF94A3B8),
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 15,
+            color: Colors.white,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ],
     );
   }
@@ -1595,12 +2077,21 @@ class _CamerasScreenState extends State<CamerasScreen> {
         children: [
           Container(
             padding: const EdgeInsets.only(bottom: 12),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9)))),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+            ),
             child: const Row(
               children: [
                 Icon(Icons.add, size: 18, color: AppColors.govGreen),
                 SizedBox(width: 8),
-                Text('Register New Camera Node', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.govText)),
+                Text(
+                  'Register New Camera Node',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.govText,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1641,19 +2132,27 @@ class _CamerasScreenState extends State<CamerasScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: _formStatusType == 'success' ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+                color: _formStatusType == 'success'
+                    ? const Color(0xFFF0FDF4)
+                    : const Color(0xFFFEF2F2),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: _formStatusType == 'success' ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA),
+                  color: _formStatusType == 'success'
+                      ? const Color(0xFFBBF7D0)
+                      : const Color(0xFFFECACA),
                 ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    _formStatusType == 'success' ? Icons.check_circle_outline : Icons.error_outline,
+                    _formStatusType == 'success'
+                        ? Icons.check_circle_outline
+                        : Icons.error_outline,
                     size: 16,
-                    color: _formStatusType == 'success' ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                    color: _formStatusType == 'success'
+                        ? const Color(0xFF15803D)
+                        : const Color(0xFFB91C1C),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1662,7 +2161,9 @@ class _CamerasScreenState extends State<CamerasScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _formStatusType == 'success' ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                        color: _formStatusType == 'success'
+                            ? const Color(0xFF15803D)
+                            : const Color(0xFFB91C1C),
                       ),
                     ),
                   ),
@@ -1676,7 +2177,9 @@ class _CamerasScreenState extends State<CamerasScreen> {
               backgroundColor: AppColors.govGreen,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: _isSubmitting ? null : _register,
             child: Text(
@@ -1697,7 +2200,12 @@ class _CamerasScreenState extends State<CamerasScreen> {
   Widget _camLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF94A3B8), letterSpacing: 0.7),
+      style: const TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+        color: Color(0xFF94A3B8),
+        letterSpacing: 0.7,
+      ),
     );
   }
 
@@ -1709,9 +2217,18 @@ class _CamerasScreenState extends State<CamerasScreen> {
       fillColor: const Color(0xFFF8FAFC),
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.govBorder)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.govBorder)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.govTeal, width: 1.5)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.govBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.govBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.govTeal, width: 1.5),
+      ),
     );
   }
 }
@@ -1771,7 +2288,9 @@ class _UploadScreenState extends State<UploadScreen> {
       (g) => g.id == _ghatId,
       orElse: () => kMonitoredGhats.first,
     );
-    final cameraId = _camCtrl.text.trim().isEmpty ? selectedGhat.camInId : _camCtrl.text.trim();
+    final cameraId = _camCtrl.text.trim().isEmpty
+        ? selectedGhat.camInId
+        : _camCtrl.text.trim();
 
     setState(() {
       _status = 'uploading';
@@ -1809,7 +2328,10 @@ class _UploadScreenState extends State<UploadScreen> {
       } else {
         setState(() {
           _status = 'error';
-          _message = apiRes['error']?.toString() ?? apiRes['detail']?.toString() ?? 'Server failed to process the uploaded video.';
+          _message =
+              apiRes['error']?.toString() ??
+              apiRes['detail']?.toString() ??
+              'Server failed to process the uploaded video.';
         });
       }
     } catch (e) {
@@ -1825,8 +2347,11 @@ class _UploadScreenState extends State<UploadScreen> {
   @override
   Widget build(BuildContext context) {
     final scope = context.watch<AuthProvider>().userGhatScope;
-    final ghats = kMonitoredGhats.where((g) => scope == null || scope == 'all' || g.id == scope).toList();
-    if (ghats.isNotEmpty && (_ghatId == null || !ghats.any((g) => g.id == _ghatId))) {
+    final ghats = kMonitoredGhats
+        .where((g) => scope == null || scope == 'all' || g.id == scope)
+        .toList();
+    if (ghats.isNotEmpty &&
+        (_ghatId == null || !ghats.any((g) => g.id == _ghatId))) {
       _ghatId = ghats.first.id;
       _camCtrl.text = ghats.first.camInId;
     }
@@ -1857,7 +2382,11 @@ class _UploadScreenState extends State<UploadScreen> {
                     children: [
                       const Text(
                         'Upload recorded CCTV footage or simulated crowd movement sequences. The integrated pipeline triggers YOLOv8 detection and unique devotee multi-object indexing (ByteTrack) to live-calculate densities.',
-                        style: TextStyle(fontSize: 12.5, color: AppColors.govMuted, height: 1.5),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.govMuted,
+                          height: 1.5,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       if (width >= 600)
@@ -1887,14 +2416,25 @@ class _UploadScreenState extends State<UploadScreen> {
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: const Color(0xFFF1F5F9),
                                   foregroundColor: AppColors.govSecondary,
-                                  side: const BorderSide(color: AppColors.govBorder),
-                                  padding: const EdgeInsets.symmetric(vertical: 13),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  side: const BorderSide(
+                                    color: AppColors.govBorder,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 13,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                 ),
-                                onPressed: () => setState(() => _selectedFile = null),
+                                onPressed: () =>
+                                    setState(() => _selectedFile = null),
                                 child: const Text(
                                   'CANCEL SELECTION',
-                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.7),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1904,14 +2444,22 @@ class _UploadScreenState extends State<UploadScreen> {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.govGreen,
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 13),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 13,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                 ),
                                 onPressed: _handleUpload,
                                 icon: const Icon(Icons.play_arrow, size: 16),
                                 label: const Text(
                                   'TRIGGER AI PROCESSING',
-                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.7),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1940,7 +2488,9 @@ class _UploadScreenState extends State<UploadScreen> {
         isDense: true,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      items: ghats.map((g) => DropdownMenuItem(value: g.id, child: Text(g.name))).toList(),
+      items: ghats
+          .map((g) => DropdownMenuItem(value: g.id, child: Text(g.name)))
+          .toList(),
       onChanged: (v) {
         if (v == null) return;
         setState(() {
@@ -1975,7 +2525,9 @@ class _UploadScreenState extends State<UploadScreen> {
         constraints: const BoxConstraints(minHeight: 210),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: f != null ? AppColors.govTeal.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
+          color: f != null
+              ? AppColors.govTeal.withValues(alpha: 0.04)
+              : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: f != null ? AppColors.govTeal : AppColors.govBorderStrong,
@@ -1993,32 +2545,52 @@ class _UploadScreenState extends State<UploadScreen> {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.govBorder),
               ),
-              child: const Icon(Icons.cloud_upload_outlined, size: 26, color: AppColors.govGreen),
+              child: const Icon(
+                Icons.cloud_upload_outlined,
+                size: 26,
+                color: AppColors.govGreen,
+              ),
             ),
             const SizedBox(height: 14),
             Text(
               f != null ? f.name : 'Select CCTV video file for ingestion',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.govText),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.govText,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               f != null
                   ? '${(f.size / (1024 * 1024)).toStringAsFixed(2)} MB'
                   : 'Supports MP4, MOV, AVI, or MKV up to 500MB',
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8), fontFamily: 'monospace'),
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFF94A3B8),
+                fontFamily: 'monospace',
+              ),
             ),
             if (f == null) ...[
               const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE2E8F0),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Text(
                   'BROWSE LOCAL FILES',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.govSecondary, letterSpacing: 0.8),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.govSecondary,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
             ],
@@ -2047,12 +2619,20 @@ class _UploadScreenState extends State<UploadScreen> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.analytics_outlined, size: 16, color: AppColors.govTeal),
+                      const Icon(
+                        Icons.analytics_outlined,
+                        size: 16,
+                        color: AppColors.govTeal,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _message,
-                          style: const TextStyle(fontSize: 12, color: AppColors.govMuted, fontFamily: 'monospace'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.govMuted,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                     ],
@@ -2060,7 +2640,12 @@ class _UploadScreenState extends State<UploadScreen> {
                 ),
                 Text(
                   '${(_progress * 100).toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.govTeal, fontFamily: 'monospace'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.govTeal,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ],
             ),
@@ -2081,17 +2666,33 @@ class _UploadScreenState extends State<UploadScreen> {
               decoration: BoxDecoration(
                 color: AppColors.govTeal.withValues(alpha: 0.10),
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.govTeal.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: AppColors.govTeal.withValues(alpha: 0.3),
+                ),
               ),
-              child: const Icon(Icons.auto_awesome, size: 22, color: AppColors.govTeal),
+              child: const Icon(
+                Icons.auto_awesome,
+                size: 22,
+                color: AppColors.govTeal,
+              ),
             ),
             const SizedBox(height: 12),
             const Text(
               'INITIALIZING YOLO MODEL NODE',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.govText, fontFamily: 'monospace', letterSpacing: 1.0),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.govText,
+                fontFamily: 'monospace',
+                letterSpacing: 1.0,
+              ),
             ),
             const SizedBox(height: 6),
-            Text(_message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.govMuted)),
+            Text(
+              _message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppColors.govMuted),
+            ),
           ] else if (_status == 'success') ...[
             Container(
               width: 48,
@@ -2101,26 +2702,47 @@ class _UploadScreenState extends State<UploadScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFBBF7D0)),
               ),
-              child: const Icon(Icons.check_circle_outline, size: 24, color: AppColors.transportEmerald),
+              child: const Icon(
+                Icons.check_circle_outline,
+                size: 24,
+                color: AppColors.transportEmerald,
+              ),
             ),
             const SizedBox(height: 12),
-            const Text('AI Ingestion Pipeline Active!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.govText)),
+            const Text(
+              'AI Ingestion Pipeline Active!',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.govText,
+              ),
+            ),
             const SizedBox(height: 6),
             Text(
               _message,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.govMuted, height: 1.4),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.govMuted,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 14),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.govGreen, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.govGreen,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => setState(() {
                 _status = 'idle';
                 _selectedFile = null;
                 _message = '';
               }),
               icon: const Icon(Icons.upload_file, size: 16),
-              label: const Text('Upload Another Video', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              label: const Text(
+                'Upload Another Video',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
             ),
           ] else ...[
             Container(
@@ -2131,10 +2753,21 @@ class _UploadScreenState extends State<UploadScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFFECACA)),
               ),
-              child: const Icon(Icons.error_outline, size: 24, color: AppColors.critRed),
+              child: const Icon(
+                Icons.error_outline,
+                size: 24,
+                color: AppColors.critRed,
+              ),
             ),
             const SizedBox(height: 12),
-            const Text('Pipeline Halted', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.govText)),
+            const Text(
+              'Pipeline Halted',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.govText,
+              ),
+            ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -2146,13 +2779,20 @@ class _UploadScreenState extends State<UploadScreen> {
               child: Text(
                 _message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C), fontFamily: 'monospace'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFFB91C1C),
+                  fontFamily: 'monospace',
+                ),
               ),
             ),
             const SizedBox(height: 14),
             OutlinedButton(
               onPressed: () => setState(() => _status = 'idle'),
-              child: const Text('SELECT ANOTHER VIDEO', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+              child: const Text(
+                'SELECT ANOTHER VIDEO',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ],
@@ -2184,12 +2824,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   };
 
   static const Map<String, String> _pipelineDescriptions = {
-    'Occupancy Vectors Tracking': 'Calibrates entry/exit gating limits automatically',
-    'Devotee Pacing & Velocity Engine': 'Alerts if speed falls below 0.3m/s (potential crush warnings)',
-    'Weather Calibration Alerts': 'Triggers alerts based on humidity and river currents indices',
-    'YOLOv8 AI Vision Processing': 'Real-time object detection from RTSP camera feeds',
-    'ByteTrack Unique ID Caching': 'Prevents duplicate counting via multi-object tracking',
-    'Gender Demographic Analytics': 'Male/Female/Unknown classification from AI vision',
+    'Occupancy Vectors Tracking':
+        'Calibrates entry/exit gating limits automatically',
+    'Devotee Pacing & Velocity Engine':
+        'Alerts if speed falls below 0.3m/s (potential crush warnings)',
+    'Weather Calibration Alerts':
+        'Triggers alerts based on humidity and river currents indices',
+    'YOLOv8 AI Vision Processing':
+        'Real-time object detection from RTSP camera feeds',
+    'ByteTrack Unique ID Caching':
+        'Prevents duplicate counting via multi-object tracking',
+    'Gender Demographic Analytics':
+        'Male/Female/Unknown classification from AI vision',
   };
 
   final _currentPassword = TextEditingController();
@@ -2246,10 +2892,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     setState(() => _pwLoading = true);
     try {
-      final r = await ApiService().post('/api/auth/change-password', data: {
-        'currentPassword': _currentPassword.text,
-        'newPassword': _newPassword.text,
-      });
+      final r = await ApiService().post(
+        '/api/auth/change-password',
+        data: {
+          'currentPassword': _currentPassword.text,
+          'newPassword': _newPassword.text,
+        },
+      );
       if (!mounted) return;
       if (r['success'] == true) {
         context.read<AuthProvider>().markPasswordChanged();
@@ -2258,7 +2907,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _confirmPassword.clear();
         setState(() => _pwSuccess = 'Password changed successfully.');
       } else {
-        setState(() => _pwError = r['error']?.toString() ?? 'Failed to change password.');
+        setState(
+          () =>
+              _pwError = r['error']?.toString() ?? 'Failed to change password.',
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _pwError = 'Network error occurred.');
@@ -2330,10 +2982,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.only(bottom: 12),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9)))),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+            ),
             child: const Text(
               'Core AI Model Pipelines',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.govText),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.govText,
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -2352,9 +3010,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(e.key, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.govText)),
+                        Text(
+                          e.key,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.govText,
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text(_pipelineDescriptions[e.key] ?? '', style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+                        Text(
+                          _pipelineDescriptions[e.key] ?? '',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -2388,7 +3059,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Icon(Icons.dns_outlined, size: 17, color: AppColors.govTeal),
                   SizedBox(width: 8),
-                  Text('Backend Server Connection', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.govText)),
+                  Text(
+                    'Backend Server Connection',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.govText,
+                    ),
+                  ),
                 ],
               ),
               _statusChip(connected ? 'CONNECTED' : 'SYNCING', connected),
@@ -2397,7 +3075,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 12),
           const Text(
             'SERVER BASE URL',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF94A3B8), letterSpacing: 0.7),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF94A3B8),
+              letterSpacing: 0.7,
+            ),
           ),
           const SizedBox(height: 6),
           TextField(
@@ -2407,9 +3090,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               filled: true,
               fillColor: const Color(0xFFF8FAFC),
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.govBorder)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.govBorder)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 11,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: const BorderSide(color: AppColors.govBorder),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: const BorderSide(color: AppColors.govBorder),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -2418,11 +3110,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               backgroundColor: AppColors.govGreen,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: _savingServer ? null : _saveServerUrl,
             icon: const Icon(Icons.sync, size: 16),
-            label: Text(_savingServer ? 'Reconnecting...' : 'Save & Reconnect Socket.IO', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            label: Text(
+              _savingServer ? 'Reconnecting...' : 'Save & Reconnect Socket.IO',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
           ),
         ],
       ),
@@ -2436,7 +3133,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ('Security Handshake:', 'SHA-256 HUD Crypt', false),
       ('Inference Latency:', '38ms (Nominal)', true),
       ('AI Model:', 'YOLOv8 + ByteTrack', false),
-      ('WebSocket:', connected ? 'Socket.IO Active' : 'Socket.IO Connecting', connected),
+      (
+        'WebSocket:',
+        connected ? 'Socket.IO Active' : 'Socket.IO Connecting',
+        connected,
+      ),
     ];
 
     return Container(
@@ -2449,29 +3150,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(Icons.storage_outlined, size: 17, color: AppColors.govTeal),
               SizedBox(width: 8),
-              Text('Node Details', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.govText)),
+              Text(
+                'Node Details',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.govText,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          ...rows.map((r) => Container(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF8FAFC)))),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(r.$1, style: const TextStyle(fontSize: 12, color: AppColors.govMuted, fontWeight: FontWeight.w500)),
-                    Text(
-                      r.$2,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'monospace',
-                        color: r.$3 ? AppColors.transportEmerald : AppColors.govSecondary,
-                      ),
+          ...rows.map(
+            (r) => Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: Color(0xFFF8FAFC))),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    r.$1,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.govMuted,
+                      fontWeight: FontWeight.w500,
                     ),
-                  ],
-                ),
-              )),
+                  ),
+                  Text(
+                    r.$2,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'monospace',
+                      color: r.$3
+                          ? AppColors.transportEmerald
+                          : AppColors.govSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -2495,22 +3216,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           const Row(
             children: [
-              Icon(Icons.monitor_heart_outlined, size: 17, color: AppColors.govTeal),
+              Icon(
+                Icons.monitor_heart_outlined,
+                size: 17,
+                color: AppColors.govTeal,
+              ),
               SizedBox(width: 8),
-              Text('Pipeline Status', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.govText)),
+              Text(
+                'Pipeline Status',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.govText,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          ...endpoints.map((ep) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(ep.$1, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.govMuted, fontFamily: 'monospace')),
-                    _statusChip(ep.$2, ep.$3),
-                  ],
-                ),
-              )),
+          ...endpoints.map(
+            (ep) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    ep.$1,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.govMuted,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  _statusChip(ep.$2, ep.$3),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -2559,7 +3301,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(Icons.shield_outlined, size: 17, color: AppColors.critRed),
               SizedBox(width: 8),
-              Text('Security & Password', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.govText)),
+              Text(
+                'Security & Password',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.govText,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -2574,9 +3323,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber_rounded, size: 14, color: AppColors.critRed),
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 14,
+                    color: AppColors.critRed,
+                  ),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(_pwError!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF991B1B)))),
+                  Expanded(
+                    child: Text(
+                      _pwError!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF991B1B),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -2591,9 +3353,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline, size: 14, color: AppColors.transportEmerald),
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 14,
+                    color: AppColors.transportEmerald,
+                  ),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(_pwSuccess!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF166534)))),
+                  Expanded(
+                    child: Text(
+                      _pwSuccess!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF166534),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -2606,7 +3381,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: _secInputDeco(
               suffix: IconButton(
                 onPressed: () => setState(() => _obscureCur = !_obscureCur),
-                icon: Icon(_obscureCur ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 16, color: AppColors.govMuted),
+                icon: Icon(
+                  _obscureCur
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 16,
+                  color: AppColors.govMuted,
+                ),
               ),
             ),
           ),
@@ -2620,7 +3401,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: _secInputDeco(
               suffix: IconButton(
                 onPressed: () => setState(() => _obscureNext = !_obscureNext),
-                icon: Icon(_obscureNext ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 16, color: AppColors.govMuted),
+                icon: Icon(
+                  _obscureNext
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 16,
+                  color: AppColors.govMuted,
+                ),
               ),
             ),
           ),
@@ -2639,9 +3426,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               backgroundColor: AppColors.govText,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
             ),
-            onPressed: (_pwLoading || _pwSuccess != null) ? null : _changePassword,
+            onPressed: (_pwLoading || _pwSuccess != null)
+                ? null
+                : _changePassword,
             icon: const Icon(Icons.lock_outline, size: 14),
             label: Text(
               _pwLoading ? 'Updating...' : 'Change Password',
@@ -2656,7 +3447,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _secLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: AppColors.govMuted, letterSpacing: 1.0),
+      style: const TextStyle(
+        fontSize: 9.5,
+        fontWeight: FontWeight.w700,
+        color: AppColors.govMuted,
+        letterSpacing: 1.0,
+      ),
     );
   }
 
@@ -2667,9 +3463,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       suffixIcon: suffix,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.govBorder)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.govBorder)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.authNavy, width: 1.5)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: AppColors.govBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: AppColors.govBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: AppColors.authNavy, width: 1.5),
+      ),
     );
   }
 }
