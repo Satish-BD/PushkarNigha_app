@@ -65,8 +65,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
   @override
   void initState() {
     super.initState();
-    _activeCat = widget.initialCategory ?? 'all';
-    _formCategory = _activeCat != 'all' ? _activeCat : 'medical';
+    final initCat = widget.initialCategory;
+    _activeCat = (initCat != null && initCat != 'all')
+        ? initCat
+        : kServiceCategories.first.id;
+    _formCategory = _activeCat;
     _selectedGhat = widget.initialGhat ?? 'all';
     _formGhatId = (widget.initialGhat != null && widget.initialGhat != 'all')
         ? widget.initialGhat!
@@ -99,10 +102,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
     if (widget.initialCategory != oldWidget.initialCategory ||
         widget.initialGhat != oldWidget.initialGhat) {
       setState(() {
-        _activeCat = widget.initialCategory ?? 'all';
-        if (_activeCat != 'all') {
-          _formCategory = _activeCat;
-        }
+        final initCat = widget.initialCategory;
+        _activeCat = (initCat != null && initCat != 'all')
+            ? initCat
+            : kServiceCategories.first.id;
+        _formCategory = _activeCat;
         if (widget.initialGhat != null) {
           _selectedGhat = widget.initialGhat!;
           if (widget.initialGhat != 'all') {
@@ -399,58 +403,18 @@ class _ServicesScreenState extends State<ServicesScreen> {
           final leftCol = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (isCategoryPage)
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => setState(() => _activeCat = 'all'),
-                        borderRadius: BorderRadius.circular(4),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.arrow_back, size: 12, color: AppColors.govMuted),
-                              SizedBox(width: 4),
-                              Text(
-                                'All Ghat Services',
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.govMuted),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Text('/', style: TextStyle(fontSize: 11, color: AppColors.govBorderStrong)),
-                    Text(
-                      isUserPortal ? 'PILGRIM FACILITIES & RELIEF' : 'ICCC RELIEF & AMENITIES',
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                        color: AppColors.govGreen,
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Text(
-                  isUserPortal
-                      ? 'GODAVARI PUSHKARALU • PILGRIM FACILITIES & SERVICES'
-                      : 'GOVERNMENT OF ANDHRA PRADESH • ICCC RELIEF & AMENITIES',
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                    color: AppColors.govGreen,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+              Text(
+                isUserPortal
+                    ? 'GODAVARI PUSHKARALU • PILGRIM FACILITIES & RELIEF'
+                    : 'GOVERNMENT OF ANDHRA PRADESH • ICCC RELIEF & AMENITIES',
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                  color: AppColors.govGreen,
                 ),
+                overflow: TextOverflow.ellipsis,
+              ),
               const SizedBox(height: 2),
               Text(
                 isCategoryPage && catMeta.isNotEmpty
@@ -522,13 +486,6 @@ class _ServicesScreenState extends State<ServicesScreen> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            _categoryPill(
-              label: 'All Services',
-              count: counts['all'] ?? 0,
-              active: _activeCat == 'all',
-              activeColor: AppColors.govNavy,
-              onTap: () => setState(() => _activeCat = 'all'),
-            ),
             ...kServiceCategories.map((cat) {
               final active = _activeCat == cat.id;
               return _categoryPill(
@@ -697,6 +654,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (showMap) ...[
+                  ServiceLocationMap(
+                    category: _activeCat,
+                    selectedGhat: effectiveGhat,
+                    parkingOverrides: _parkingOverrides,
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _hubHeader(isAdmin, isUserPortal, scope),
                 const SizedBox(height: 14),
                 if (_activeCat != 'medical') ...[
@@ -710,14 +675,6 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 if (_activeCat == 'medical') ...[
                   MedicalAnalyticsPanel(
                     medicalItems: scopedItems.where((i) => i.category == 'medical').toList(),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (showMap) ...[
-                  ServiceLocationMap(
-                    category: _activeCat,
-                    selectedGhat: effectiveGhat,
-                    parkingOverrides: _parkingOverrides,
                   ),
                   const SizedBox(height: 14),
                 ],

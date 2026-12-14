@@ -11,13 +11,29 @@ import '../models/ghat_data.dart';
 import '../models/service_data.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../services/location_service.dart';
 import '../widgets/service_location_map.dart';
 
 const Map<String, String> _caseTypeLabels = {
   'missing-person': 'Missing Person',
   'found-person': 'Found Person',
-  'item': 'Item / Belonging',
+  'lost-item': 'Lost Item',
+  'found-item': 'Found Item',
 };
+
+String _normalizedCaseType(ServiceItem item) {
+  final raw = item.caseType?.trim().toLowerCase();
+  if (raw == 'missing-person' ||
+      raw == 'found-person' ||
+      raw == 'lost-item' ||
+      raw == 'found-item') {
+    return raw!;
+  }
+  return item.title.toLowerCase().contains('found') ? 'found-item' : 'lost-item';
+}
+
+bool _isFoundCaseType(String type) =>
+    type == 'found-person' || type == 'found-item';
 
 class LostFoundScreen extends StatefulWidget {
   final List<ServiceItem> items;
@@ -199,6 +215,17 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     } catch (_) {}
   }
 
+  Future<void> _dialContact(String phone) async {
+    final ok = await LocationService.openPhoneDialer(phone);
+    if (!ok && mounted) {
+      await Clipboard.setData(ClipboardData(text: phone));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Contact copied: $phone')),
+      );
+    }
+  }
+
   Future<void> _submitNewCase(String? scope) async {
     if (_titleCtrl.text.trim().isEmpty) {
       setState(() => _formError = 'Title / summary is required.');
@@ -236,8 +263,12 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     };
 
     final created = ServiceItem.fromJson(newMap);
+    final updatedList = [created, ..._localItems];
+    final postMatches = _computePossibleMatches(updatedList);
+    final createdMatched = _isFoundCaseType(_formCaseType) &&
+        postMatches.any((m) => m.found.id == created.id);
     setState(() {
-      _localItems = [created, ..._localItems];
+      _localItems = updatedList;
       _titleCtrl.clear();
       _unitCtrl.clear();
       _ageCtrl.clear();
@@ -250,6 +281,17 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
       _imageError = null;
       _showAddForm = false;
     });
+
+    if (createdMatched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.govGreen,
+          content: Text(
+            'Found report posted! Matching Missing/Lost alert updated with your phone number.',
+          ),
+        ),
+      );
+    }
 
     try {
       await _api.post('/api/services', data: {'item': newMap});
@@ -497,7 +539,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
   }
 
   void _showPosterModal(ServiceItem item) {
-    final caseLabel = _caseTypeLabels[item.caseType] ?? 'LOST & FOUND';
+    final caseLabel = _caseTypeLabels[_normalizedCaseType(item)] ?? 'LOST & FOUND';
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
@@ -724,24 +766,50 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
   }
 
   List<({ServiceItem missing, ServiceItem found})> _computePossibleMatches(List<ServiceItem> allItems) {
-    final lostCases = allItems.where((i) => i.category == 'lost-found').toList();
-    final missing = lostCases.where((i) => i.status != 'resolved' && i.caseType == 'missing-person').toList();
-    final found = lostCases
-        .where((i) => i.status != 'resolved' && (i.caseType == 'found-person' || i.caseType == 'item'))
+    const stopWords = {
+      'found',
+      'lost',
+      'missing',
+      'near',
+      'ghat',
+      'with',
+      'person',
+      'item',
+      'from',
+      'and',
+      'the',
+    };
+    final lostCases = allItems
+        .where((i) => i.category == 'lost-found' && i.status != 'resolved')
         .toList();
+    final missingOrLost = lostCases.where((i) {
+      final t = _normalizedCaseType(i);
+      return t == 'missing-person' || t == 'lost-item';
+    }).toList();
+    final foundList = lostCases.where((i) => _isFoundCaseType(_normalizedCaseType(i))).toList();
+
     final matches = <({ServiceItem missing, ServiceItem found})>[];
-    for (final m in missing) {
-      for (final f in found) {
+    for (final m in missingOrLost) {
+      final mType = _normalizedCaseType(m);
+      final mWords = '${m.title} ${m.dressColor ?? ''} ${m.identificationMark ?? ''} ${m.notes}'
+          .toLowerCase()
+          .split(RegExp(r'[^a-z0-9]+'))
+          .where((w) => w.length >= 3 && !stopWords.contains(w))
+          .toSet();
+      for (final f in foundList) {
+        final fType = _normalizedCaseType(f);
+        final compatiblePair = (mType == 'missing-person' && fType == 'found-person') ||
+            (mType == 'lost-item' && fType == 'found-item');
+        if (!compatiblePair) continue;
+
         final sameGhat = m.ghatId == f.ghatId;
         final sameAge = (m.personAge?.trim().isNotEmpty ?? false) &&
             (f.personAge?.trim().isNotEmpty ?? false) &&
             m.personAge!.trim() == f.personAge!.trim();
-        final mDress = m.dressColor?.toLowerCase() ?? '';
-        final fDress = f.dressColor?.toLowerCase() ?? '';
-        final colorMatch = mDress.isNotEmpty &&
-            fDress.isNotEmpty &&
-            mDress.split(' ').any((w) => w.length > 2 && fDress.contains(w));
-        if ((sameGhat && (sameAge || colorMatch)) || (sameAge && colorMatch)) {
+        final fText = '${f.title} ${f.dressColor ?? ''} ${f.identificationMark ?? ''} ${f.notes}'
+            .toLowerCase();
+        final keywordOverlap = mWords.any(fText.contains);
+        if (sameGhat || sameAge || keywordOverlap) {
           matches.add((missing: m, found: f));
         }
       }
@@ -773,19 +841,40 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
 
     final matches = _computePossibleMatches(_localItems);
 
-    final q = _searchCtrl.text.trim().toLowerCase();
-    final lnfItems = _localItems.where((e) {
+    final allScopedLnf = _localItems.where((e) {
       if (e.category != 'lost-found') return false;
       if (effectiveGhat != 'all' && e.ghatId != effectiveGhat) return false;
-      if (_caseFilter != 'all' && (e.caseType ?? 'item') != _caseFilter) return false;
+      return true;
+    }).toList();
+
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final lnfItems = allScopedLnf.where((e) {
+      final normType = _normalizedCaseType(e);
+      if (_caseFilter == 'found') {
+        if (!_isFoundCaseType(normType)) return false;
+      } else if (_caseFilter == 'lost') {
+        if (_isFoundCaseType(normType)) return false;
+      } else if (_caseFilter != 'all' && normType != _caseFilter) {
+        return false;
+      }
       if (q.isNotEmpty) {
         final haystack =
-            '${e.id} ${e.title} ${e.ghatName} ${e.assignedUnit} ${e.notes} ${e.dressColor ?? ''} ${e.personAge ?? ''} ${e.identificationMark ?? ''}'
+            '${e.id} ${e.title} ${e.ghatName} ${e.assignedUnit} ${e.notes} ${e.contact} ${e.dressColor ?? ''} ${e.personAge ?? ''} ${e.identificationMark ?? ''}'
                 .toLowerCase();
         if (!haystack.contains(q)) return false;
       }
       return true;
     }).toList();
+
+    final typeCounts = <String, int>{
+      'all': allScopedLnf.length,
+      'missing-person': allScopedLnf.where((e) => _normalizedCaseType(e) == 'missing-person').length,
+      'found-person': allScopedLnf.where((e) => _normalizedCaseType(e) == 'found-person').length,
+      'lost-item': allScopedLnf.where((e) => _normalizedCaseType(e) == 'lost-item').length,
+      'found-item': allScopedLnf.where((e) => _normalizedCaseType(e) == 'found-item').length,
+      'found': allScopedLnf.where((e) => _isFoundCaseType(_normalizedCaseType(e))).length,
+      'lost': allScopedLnf.where((e) => !_isFoundCaseType(_normalizedCaseType(e))).length,
+    };
 
     return RefreshIndicator(
       onRefresh: () async => widget.onRefresh(),
@@ -802,21 +891,21 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                ServiceLocationMap(category: 'lost-found', selectedGhat: effectiveGhat),
+                const SizedBox(height: 14),
                 _header(isAdmin, isUserPortal),
+                if (_showAddForm) ...[
+                  const SizedBox(height: 12),
+                  _inlineLogCaseForm(canBrowseAllGhats, scope, isUserPortal),
+                ],
                 const SizedBox(height: 14),
                 _summaryStrip(activeCount, resolvedCount, medicalActive, lostOpen, waterAlerts),
                 if (matches.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _autoMatchBanner(matches),
                 ],
-                if (_showAddForm) ...[
-                  const SizedBox(height: 14),
-                  _inlineLogCaseForm(canBrowseAllGhats, scope, isUserPortal),
-                ],
                 const SizedBox(height: 14),
-                ServiceLocationMap(category: 'lost-found', selectedGhat: effectiveGhat),
-                const SizedBox(height: 14),
-                _caseTabs(),
+                _caseTabs(typeCounts),
                 const SizedBox(height: 12),
                 _filterBar(canBrowseAllGhats, effectiveGhat),
                 const SizedBox(height: 14),
@@ -834,24 +923,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                     ),
                   )
                 else
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final cols = constraints.maxWidth >= 1040
-                          ? 3
-                          : constraints.maxWidth >= 640
-                              ? 2
-                              : 1;
-                      const spacing = 12.0;
-                      final width = ((constraints.maxWidth - spacing * (cols - 1) - 0.5) / cols).floorToDouble();
-                      return Wrap(
-                        spacing: spacing,
-                        runSpacing: spacing,
-                        children: lnfItems
-                            .map((item) => SizedBox(width: width, child: _lostFoundCard(item, isUserPortal: isUserPortal)))
-                            .toList(),
-                      );
-                    },
-                  ),
+                  _buildCategorizedCards(lnfItems, matches, isUserPortal: isUserPortal),
               ],
             ),
           ),
@@ -917,22 +989,64 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 label: const Text('Reset', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
               ),
             ElevatedButton.icon(
-              onPressed: () => setState(() => _showAddForm = !_showAddForm),
+              onPressed: () => setState(() {
+                final isMissingActive =
+                    _showAddForm && !_isFoundCaseType(_formCaseType);
+                if (isMissingActive) {
+                  _showAddForm = false;
+                } else {
+                  _formCaseType = 'missing-person';
+                  _showAddForm = true;
+                }
+              }),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.govGreen,
+                backgroundColor: (_showAddForm && !_isFoundCaseType(_formCaseType))
+                    ? const Color(0xFF92400E)
+                    : const Color(0xFFD97706),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                 minimumSize: const Size(0, 32),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),
-              icon: Icon(_showAddForm ? Icons.close : Icons.add, size: 15),
-              label: Text(
-                _showAddForm
-                    ? 'Close Form'
-                    : (isUserPortal ? 'Report Missing / Found' : 'Log Case'),
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-              ),
+              icon: const Icon(Icons.person_search, size: 15),
+              label: const Text('Report Missing / Lost', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
             ),
+            ElevatedButton.icon(
+              onPressed: () => setState(() {
+                final isFoundActive =
+                    _showAddForm && _isFoundCaseType(_formCaseType);
+                if (isFoundActive) {
+                  _showAddForm = false;
+                } else {
+                  _formCaseType = 'found-person';
+                  _showAddForm = true;
+                }
+              }),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: (_showAddForm && _isFoundCaseType(_formCaseType))
+                    ? const Color(0xFF065F46)
+                    : AppColors.govGreen,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                minimumSize: const Size(0, 32),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              ),
+              icon: const Icon(Icons.volunteer_activism_outlined, size: 15),
+              label: const Text('Report Found', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+            ),
+            if (_showAddForm)
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _showAddForm = false),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.govSecondary,
+                  side: const BorderSide(color: AppColors.govBorder),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  minimumSize: const Size(0, 32),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                ),
+                icon: const Icon(Icons.close, size: 15),
+                label: const Text('Close Form', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+              ),
           ],
         );
 
@@ -1056,30 +1170,86 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
   }
 
   Widget _autoMatchBanner(List<({ServiceItem missing, ServiceItem found})> matches) {
-    final text = matches.map((m) => '${m.missing.id} (${m.missing.title}) ↔ ${m.found.id} (${m.found.title})').join(' • ');
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: const Color(0xFFECFDF5),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFFCD34D)),
+        border: Border.all(color: const Color(0xFF6EE7B7)),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.auto_awesome, size: 16, color: Color(0xFFD97706)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: const TextStyle(fontSize: 11.5, color: Color(0xFF78350F)),
-                children: [
-                  const TextSpan(text: 'Possible Auto-Match Detected: ', style: TextStyle(fontWeight: FontWeight.w800)),
-                  TextSpan(text: text),
-                ],
+          const Row(
+            children: [
+              Icon(Icons.auto_awesome, size: 16, color: Color(0xFF047857)),
+              SizedBox(width: 6),
+              Text(
+                'Found Match Alerts — Call Directly',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF065F46),
+                ),
               ),
-            ),
+            ],
           ),
+          const SizedBox(height: 8),
+          ...matches.map((m) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${m.missing.title} (${m.missing.id}) ↔ Found: ${m.found.title} (${m.found.ghatName})',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF064E3B),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => _dialContact(m.found.contact),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.govGreen,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.call, size: 12, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Call ${m.found.contact}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -1109,13 +1279,24 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                isUserPortal
-                    ? 'REPORT MISSING PERSON OR LOST ITEM'
-                    : 'NEW LOST & FOUND CASE LOG',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govGreen),
+                _isFoundCaseType(_formCaseType)
+                    ? 'REPORT FOUND PERSON OR FOUND ITEM'
+                    : 'REPORT MISSING PERSON OR LOST ITEM',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                  color: _isFoundCaseType(_formCaseType)
+                      ? AppColors.govGreen
+                      : const Color(0xFFB45309),
+                ),
               ),
               Text(
-                isUserPortal ? 'Notifies ghat helpdesk booths immediately' : 'Synced live across ICCC & Ghat Booths',
+                _isFoundCaseType(_formCaseType)
+                    ? 'Automatically notifies matching Missing/Lost reports with your phone number'
+                    : (isUserPortal
+                        ? 'Notifies ghat helpdesk booths immediately'
+                        : 'Synced live across ICCC & Ghat Booths'),
                 style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted),
               ),
             ],
@@ -1140,7 +1321,8 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                       items: const [
                         DropdownMenuItem(value: 'missing-person', child: Text('Missing Person', overflow: TextOverflow.ellipsis)),
                         DropdownMenuItem(value: 'found-person', child: Text('Found Person', overflow: TextOverflow.ellipsis)),
-                        DropdownMenuItem(value: 'item', child: Text('Lost / Found Item', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 'lost-item', child: Text('Lost Item', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 'found-item', child: Text('Found Item', overflow: TextOverflow.ellipsis)),
                       ],
                       onChanged: (v) => setState(() => _formCaseType = v ?? 'missing-person'),
                     ),
@@ -1393,12 +1575,15 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     );
   }
 
-  Widget _caseTabs() {
-    const tabs = [
-      ('all', 'All Cases'),
-      ('missing-person', 'Missing Persons'),
-      ('found-person', 'Found Persons'),
-      ('item', 'Lost / Found Items'),
+  Widget _caseTabs(Map<String, int> counts) {
+    final tabs = [
+      ('all', 'All (${counts['all'] ?? 0})', AppColors.govNavy),
+      ('found', 'Found — 2 Types (${counts['found'] ?? 0})', AppColors.govGreen),
+      ('lost', 'Missing & Lost (${counts['lost'] ?? 0})', const Color(0xFFD97706)),
+      ('missing-person', 'Missing Person (${counts['missing-person'] ?? 0})', const Color(0xFFB91C1C)),
+      ('found-person', 'Found Person (${counts['found-person'] ?? 0})', const Color(0xFF047857)),
+      ('lost-item', 'Lost Item (${counts['lost-item'] ?? 0})', const Color(0xFFB45309)),
+      ('found-item', 'Found Item (${counts['found-item'] ?? 0})', AppColors.govTeal),
     ];
     return Container(
       padding: const EdgeInsets.only(bottom: 10),
@@ -1413,13 +1598,13 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Material(
-                color: active ? AppColors.govNavy : const Color(0xFFF1F5F9),
+                color: active ? t.$3 : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(6),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => setState(() => _caseFilter = t.$1),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                     child: Text(
                       t.$2,
                       style: TextStyle(
@@ -1435,6 +1620,146 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
           }).toList(),
         ),
       ),
+    );
+  }
+
+  Widget _buildCategorizedCards(
+    List<ServiceItem> items,
+    List<({ServiceItem missing, ServiceItem found})> matches, {
+    required bool isUserPortal,
+  }) {
+    if (_caseFilter != 'all' && _caseFilter != 'found' && _caseFilter != 'lost') {
+      return _buildCardsGrid(items, matches, isUserPortal: isUserPortal);
+    }
+
+    final foundPersons =
+        items.where((e) => _normalizedCaseType(e) == 'found-person').toList();
+    final foundItems =
+        items.where((e) => _normalizedCaseType(e) == 'found-item').toList();
+    final missingPersons =
+        items.where((e) => _normalizedCaseType(e) == 'missing-person').toList();
+    final lostItems =
+        items.where((e) => _normalizedCaseType(e) == 'lost-item').toList();
+
+    final sections = <Widget>[];
+    void addSection({
+      required String title,
+      required String subtitle,
+      required IconData icon,
+      required Color accent,
+      required List<ServiceItem> list,
+    }) {
+      if (list.isEmpty) return;
+      if (sections.isNotEmpty) sections.add(const SizedBox(height: 16));
+      sections.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: accent.withValues(alpha: 0.25)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$title (${list.length})',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      sections.add(_buildCardsGrid(list, matches, isUserPortal: isUserPortal));
+    }
+
+    if (_caseFilter == 'found' || _caseFilter == 'all') {
+      addSection(
+        title: 'Found Type 1 • Found Persons',
+        subtitle: 'People located at ghat booths — tap phone number to call directly.',
+        icon: Icons.how_to_reg_outlined,
+        accent: const Color(0xFF047857),
+        list: foundPersons,
+      );
+      addSection(
+        title: 'Found Type 2 • Found Items',
+        subtitle: 'Bags, phones, documents & belongings held safely — tap to call finder/booth.',
+        icon: Icons.inventory_2_outlined,
+        accent: AppColors.govTeal,
+        list: foundItems,
+      );
+    }
+    if (_caseFilter == 'lost' || _caseFilter == 'all') {
+      addSection(
+        title: 'Missing Persons',
+        subtitle: 'Active missing pilgrim alerts — any Found match displays below with finder phone.',
+        icon: Icons.person_search_outlined,
+        accent: const Color(0xFFB91C1C),
+        list: missingPersons,
+      );
+      addSection(
+        title: 'Lost Items',
+        subtitle: 'Reported lost belongings — tap phone number to contact owner or helpdesk.',
+        icon: Icons.work_off_outlined,
+        accent: const Color(0xFFB45309),
+        list: lostItems,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: sections,
+    );
+  }
+
+  Widget _buildCardsGrid(
+    List<ServiceItem> items,
+    List<({ServiceItem missing, ServiceItem found})> matches, {
+    required bool isUserPortal,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 1040
+            ? 3
+            : constraints.maxWidth >= 640
+                ? 2
+                : 1;
+        const spacing = 12.0;
+        final width = ((constraints.maxWidth - spacing * (cols - 1) - 0.5) / cols).floorToDouble();
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: items
+              .map(
+                (item) => SizedBox(
+                  width: width,
+                  child: _lostFoundCard(
+                    item,
+                    matches,
+                    isUserPortal: isUserPortal,
+                  ),
+                ),
+              )
+              .toList(),
+        );
+      },
     );
   }
 
@@ -1505,17 +1830,34 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     );
   }
 
-  Widget _lostFoundCard(ServiceItem item, {bool isUserPortal = true}) {
+  Widget _lostFoundCard(
+    ServiceItem item,
+    List<({ServiceItem missing, ServiceItem found})> matches, {
+    bool isUserPortal = true,
+  }) {
     final st = _statusStyle(item.status, isUserPortal: isUserPortal);
     final locked = item.status == 'resolved' || item.statusLocked;
-    final caseLabel = _caseTypeLabels[item.caseType] ?? 'Lost & Found';
+    final normType = _normalizedCaseType(item);
+    final caseLabel = _caseTypeLabels[normType] ?? 'Lost & Found';
+    final isFound = _isFoundCaseType(normType);
+    final typeAccent = isFound ? const Color(0xFF047857) : const Color(0xFFB45309);
+    final matchedFound = !isFound
+        ? matches.where((m) => m.missing.id == item.id).map((m) => m.found).toList()
+        : const <ServiceItem>[];
+    final matchedMissing = isFound
+        ? matches.where((m) => m.found.id == item.id).map((m) => m.missing).toList()
+        : const <ServiceItem>[];
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isFound ? const Color(0xFFF6FEF9) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.govBorder),
+        border: Border.all(
+          color: isFound
+              ? const Color(0xFFA7F3D0)
+              : AppColors.govBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1527,10 +1869,20 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: AppColors.warnOrange.withValues(alpha: 0.1),
+                  color: typeAccent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(7),
                 ),
-                child: const Icon(Icons.person_search_outlined, size: 17, color: AppColors.warnOrange),
+                child: Icon(
+                  normType == 'found-person'
+                      ? Icons.how_to_reg_outlined
+                      : normType == 'found-item'
+                          ? Icons.inventory_2_outlined
+                          : normType == 'lost-item'
+                              ? Icons.work_off_outlined
+                              : Icons.person_search_outlined,
+                  size: 17,
+                  color: typeAccent,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1549,7 +1901,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                         const Text('•', style: TextStyle(fontSize: 10, color: Color(0xFFCBD5E1))),
                         Text(
                           caseLabel,
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: typeAccent),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -1600,6 +1952,107 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
             item.notes,
             style: const TextStyle(fontSize: 11, color: AppColors.govSecondary, height: 1.35),
           ),
+          if (matchedFound.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...matchedFound.map((f) => Container(
+                  margin: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFF6EE7B7)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.mark_chat_read_outlined, size: 14, color: Color(0xFF047857)),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              'Found Report Match (${f.id} • ${f.ghatName})',
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${f.title} — ${f.notes}',
+                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF064E3B)),
+                      ),
+                      const SizedBox(height: 6),
+                      InkWell(
+                        onTap: () => _dialContact(f.contact),
+                        borderRadius: BorderRadius.circular(5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.govGreen,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.call, size: 12, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Call Finder: ${f.contact}',
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+          if (matchedMissing.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...matchedMissing.map((m) => Container(
+                  margin: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFFCD34D)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Possible Match: ${m.title} (${m.id})',
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                      ),
+                      const SizedBox(height: 5),
+                      InkWell(
+                        onTap: () => _dialContact(m.contact),
+                        borderRadius: BorderRadius.circular(5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD97706),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.call, size: 12, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Call Reporter: ${m.contact}',
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
           if (item.claimantName != null && item.claimantName!.isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(
@@ -1804,17 +2257,31 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.phone_outlined, size: 11, color: AppColors.govMuted),
-                  const SizedBox(width: 3),
-                  Text(
-                    item.contact,
-                    style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted, fontFamily: 'monospace'),
+              if (!isUserPortal)
+                InkWell(
+                  onTap: () => _dialContact(item.contact),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.call, size: 11, color: AppColors.linkBlue),
+                        const SizedBox(width: 3),
+                        Text(
+                          item.contact,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.linkBlue,
+                            decoration: TextDecoration.underline,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1830,30 +2297,33 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
               ),
               const SizedBox(width: 6),
               if (isUserPortal)
-                InkWell(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: item.contact));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Helpdesk ${item.contact} copied')),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(5),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () => _dialContact(item.contact),
                       borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.call, size: 12, color: Color(0xFF047857)),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Call ${item.contact}',
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF047857)),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.phone_outlined, size: 12, color: Color(0xFF047857)),
-                        SizedBox(width: 4),
-                        Text('Call Helpdesk', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF047857))),
-                      ],
-                    ),
-                  ),
+                  ],
                 )
               else if (locked)
                 Container(

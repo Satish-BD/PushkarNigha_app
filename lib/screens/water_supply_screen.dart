@@ -91,6 +91,11 @@ class _WaterSupplyScreenState extends State<WaterSupplyScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          ServiceLocationMap(
+            category: 'water-supply',
+            selectedGhat: _selectedGhat,
+          ),
+          const SizedBox(height: 14),
           _headerBanner(),
           const SizedBox(height: 12),
           _kpiRow(
@@ -105,11 +110,6 @@ class _WaterSupplyScreenState extends State<WaterSupplyScreen> {
           _tabBar(),
           const SizedBox(height: 12),
           if (_activeTab == 'kiosks') ...[
-            ServiceLocationMap(
-              category: 'water-supply',
-              selectedGhat: _selectedGhat,
-            ),
-            const SizedBox(height: 14),
             _kiosksList(waterPoints),
           ] else if (_activeTab == 'ghats') ...[
             _ghatWiseWaterList(waterItems),

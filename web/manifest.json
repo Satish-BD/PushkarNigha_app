@@ -1,11 +1,11 @@
 {
-    "name": "pushkar_nigha_app",
-    "short_name": "pushkar_nigha_app",
+    "name": "Pushkara Nigha",
+    "short_name": "Pushkara Nigha",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#0F172A",
+    "description": "Godavari Pushkaralu Pilgrim Portal & Crowd Monitoring",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

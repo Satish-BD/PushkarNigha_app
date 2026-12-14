@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../models/ghat_data.dart';
 import '../models/service_data.dart';
 import '../services/api_service.dart';
+import '../services/location_service.dart';
 
 class GhatsScreen extends StatefulWidget {
   final void Function({String? category, String? ghatId})? onOpenServices;
@@ -26,11 +27,27 @@ class _GhatsScreenState extends State<GhatsScreen> {
   String _comfortFilter = 'all'; // all | peaceful | moderate | busy
   String? _expandedGhatId;
   bool _refreshing = false;
+  UserPosition? _userLocation;
+  bool _locating = false;
 
   @override
   void initState() {
     super.initState();
     _fetchAll();
+    _detectLocation();
+  }
+
+  Future<void> _detectLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final res = await LocationService.getCurrentPosition();
+    if (!mounted) return;
+    setState(() {
+      if (res.position != null) {
+        _userLocation = res.position;
+      }
+      _locating = false;
+    });
   }
 
   @override
@@ -92,20 +109,6 @@ class _GhatsScreenState extends State<GhatsScreen> {
 
   int _crowdFor(GhatData g) => _liveStates[g.id]?.currentCrowd ?? g.occupancy;
 
-  String _comfortLabel(double d) {
-    if (d < 30) return 'Peaceful';
-    if (d <= 55) return 'Moderate';
-    if (d <= 80) return 'Busy';
-    return 'Heavy Crowd';
-  }
-
-  Color _comfortColor(double d) {
-    if (d < 30) return AppColors.safeGreen;
-    if (d <= 55) return AppColors.warnOrange;
-    if (d <= 80) return AppColors.busyOrange;
-    return AppColors.critRed;
-  }
-
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat('#,##,###', 'en_IN');
@@ -125,7 +128,18 @@ class _GhatsScreenState extends State<GhatsScreen> {
       }
       return true;
     }).toList()
-      ..sort((a, b) => _densityFor(a).compareTo(_densityFor(b)));
+      ..sort((a, b) {
+        final da = _userLocation != null
+            ? LocationService.distanceKm(
+                _userLocation!.lat, _userLocation!.lng, a.lat, a.lng)
+            : null;
+        final db = _userLocation != null
+            ? LocationService.distanceKm(
+                _userLocation!.lat, _userLocation!.lng, b.lat, b.lng)
+            : null;
+        return GhatSafetyHelper.safetyRankScore(_densityFor(a), da)
+            .compareTo(GhatSafetyHelper.safetyRankScore(_densityFor(b), db));
+      });
 
     return Material(
       color: AppColors.govBg,
@@ -149,6 +163,70 @@ class _GhatsScreenState extends State<GhatsScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.refresh_rounded),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Location-based Safest Ghat Recommendation Banner
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _userLocation != null
+                    ? const Color(0xFFECFDF5)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _userLocation != null
+                      ? AppColors.safeGreen.withValues(alpha: 0.45)
+                      : AppColors.govBorder,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _userLocation != null
+                        ? Icons.verified_user_outlined
+                        : Icons.my_location_outlined,
+                    size: 18,
+                    color: _userLocation != null
+                        ? AppColors.safeGreen
+                        : AppColors.linkBlue,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _userLocation != null && filtered.isNotEmpty
+                          ? 'Safest nearby: ${filtered.first.name} (${LocationService.distanceKm(_userLocation!.lat, _userLocation!.lng, filtered.first.lat, filtered.first.lng).toStringAsFixed(1)} km • ${_densityFor(filtered.first).toStringAsFixed(0)}% crowd)'
+                          : 'Detect your current location to rank safest ghats closest to you.',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.govText,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: _locating ? null : _detectLocation,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
+                      minimumSize: const Size(0, 30),
+                    ),
+                    icon: _locating
+                        ? const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location, size: 13),
+                    label: Text(
+                      _userLocation != null ? 'Refresh GPS' : 'Use Location',
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -237,8 +315,14 @@ class _GhatsScreenState extends State<GhatsScreen> {
               ...filtered.map((g) {
                 final density = _densityFor(g);
                 final crowd = _crowdFor(g);
-                final comfort = _comfortLabel(density);
-                final color = _comfortColor(density);
+                final comfort = GhatSafetyHelper.comfortLabel(density);
+                final color = GhatSafetyHelper.accentColor(density);
+                final cardBg = GhatSafetyHelper.cardBgColor(density);
+                final cardBorder = GhatSafetyHelper.cardBorderColor(density);
+                final distKm = _userLocation != null
+                    ? LocationService.distanceKm(
+                        _userLocation!.lat, _userLocation!.lng, g.lat, g.lng)
+                    : null;
                 final isExpanded = _expandedGhatId == g.id;
                 final ghatServices =
                     _services.where((s) => s.ghatId == g.id).toList();
@@ -266,7 +350,18 @@ class _GhatsScreenState extends State<GhatsScreen> {
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
-                  decoration: GovStyles.govCardDecoration(borderRadius: 10),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: cardBorder, width: 1.4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.08),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -312,13 +407,30 @@ class _GhatsScreenState extends State<GhatsScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          g.districtFull,
+                                          distKm != null
+                                              ? '${g.districtFull} • ${distKm.toStringAsFixed(1)} km away'
+                                              : g.districtFull,
                                           style: const TextStyle(
                                             fontSize: 11,
                                             color: AppColors.govMuted,
                                           ),
                                         ),
                                       ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Directions in Google Maps',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () => LocationService
+                                        .openGoogleMapsDirections(
+                                      destLat: g.lat,
+                                      destLng: g.lng,
+                                      origin: _userLocation,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.directions_rounded,
+                                      size: 20,
+                                      color: AppColors.govNavy,
                                     ),
                                   ),
                                   Container(

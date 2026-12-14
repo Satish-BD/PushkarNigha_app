@@ -570,46 +570,110 @@ class _ServiceLocationMapState extends State<ServiceLocationMap> {
                       ),
                     ),
                   ),
-                  // My Location button top-right
+                  // Google Maps Route + My Location buttons top-right
                   Positioned(
                     top: 10,
                     right: 10,
-                    child: Material(
-                      color: Colors.white.withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(6),
-                      elevation: 2,
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _locating ? null : _handleShowMyLocation,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.govBorderStrong),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _locating
-                                  ? const SizedBox(
-                                      width: 13,
-                                      height: 13,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.linkBlue),
-                                    )
-                                  : const Icon(Icons.my_location, size: 14, color: AppColors.linkBlue),
-                              const SizedBox(width: 5),
-                              Text(
-                                _locating ? 'Finding…' : 'My location',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.govSlate700,
-                                ),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        Material(
+                          color: AppColors.govNavy,
+                          borderRadius: BorderRadius.circular(6),
+                          elevation: 2,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () async {
+                              ServiceLocationPoint? target = activePoint;
+                              if (target == null && points.isNotEmpty) {
+                                if (_userLocation != null) {
+                                  target = points.reduce((a, b) {
+                                    final da = LocationService.distanceKm(
+                                        _userLocation!.lat, _userLocation!.lng, a.lat, a.lng);
+                                    final db = LocationService.distanceKm(
+                                        _userLocation!.lat, _userLocation!.lng, b.lat, b.lng);
+                                    return da <= db ? a : b;
+                                  });
+                                } else {
+                                  target = points.first;
+                                }
+                              }
+                              if (target == null) return;
+                              final ok = await LocationService.openGoogleMapsDirections(
+                                destLat: target.lat,
+                                destLng: target.lng,
+                                origin: _userLocation,
+                              );
+                              if (!ok && mounted) {
+                                setState(() {
+                                  _locationStatus = 'Could not open Google Maps on this device.';
+                                });
+                              }
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: const Color(0xFF1E3A8A)),
                               ),
-                            ],
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.directions_rounded, size: 14, color: Colors.white),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Google Maps Route',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        Material(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(6),
+                          elevation: 2,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: _locating ? null : _handleShowMyLocation,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: AppColors.govBorderStrong),
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _locating
+                                      ? const SizedBox(
+                                          width: 13,
+                                          height: 13,
+                                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.linkBlue),
+                                        )
+                                      : const Icon(Icons.my_location, size: 14, color: AppColors.linkBlue),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    _locating ? 'Finding…' : 'My location',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.govSlate700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (_locationStatus != null)

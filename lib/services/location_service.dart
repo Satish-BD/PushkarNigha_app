@@ -1,5 +1,8 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'external_launcher.dart';
 
 class UserPosition {
   final double lat;
@@ -28,12 +31,46 @@ class LocationService {
 
   static Future<LocationResult> getCurrentPosition() async {
     if (testOverride != null) {
-      try {
+      if (kIsWeb) {
+      final webPos = await getWebPositionImpl();
+      if (webPos == null) {
+        return const LocationResult(
+          errorMessage:
+              'Location permission denied or unavailable in browser.',
+        );
+      }
+      return LocationResult(
+        position: UserPosition(
+          lat: webPos.lat,
+          lng: webPos.lng,
+          accuracyMeters: webPos.accuracy,
+        ),
+      );
+    }
+
+    try {
         final pos = await testOverride!();
         return LocationResult(position: pos);
       } catch (e) {
         return LocationResult(errorMessage: e.toString());
       }
+    }
+
+    if (kIsWeb) {
+      final webPos = await getWebPositionImpl();
+      if (webPos == null) {
+        return const LocationResult(
+          errorMessage:
+              'Location permission denied or unavailable in browser.',
+        );
+      }
+      return LocationResult(
+        position: UserPosition(
+          lat: webPos.lat,
+          lng: webPos.lng,
+          accuracyMeters: webPos.accuracy,
+        ),
+      );
     }
 
     try {
@@ -95,5 +132,36 @@ class LocationService {
             math.cos(toRad(lat2)) *
             math.pow(math.sin(dLng / 2), 2);
     return 6371.0 * 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a));
+  }
+
+  /// Opens Google Maps with turn-by-turn directions from the user's current
+  /// location (when available) to the selected ghat or service destination.
+  static Future<bool> openGoogleMapsDirections({
+    required double destLat,
+    required double destLng,
+    UserPosition? origin,
+  }) async {
+    UserPosition? effectiveOrigin = origin;
+    if (effectiveOrigin == null) {
+      final res = await getCurrentPosition();
+      effectiveOrigin = res.position;
+    }
+
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      if (effectiveOrigin != null)
+        'origin': '${effectiveOrigin.lat},${effectiveOrigin.lng}',
+      'destination': '$destLat,$destLng',
+      'travelmode': 'driving',
+    });
+    return openExternalUrlImpl(uri.toString());
+  }
+
+  /// Launches the device's phone dialer with [phone] pre-filled.
+  /// Returns `false` if [phone] has no dialable digits or launch fails.
+  static Future<bool> openPhoneDialer(String phone) async {
+    final cleaned = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.replaceAll('+', '').length < 3) return false;
+    return openExternalUrlImpl('tel:$cleaned');
   }
 }

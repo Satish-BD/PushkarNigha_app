@@ -397,3 +397,41 @@ class GovHeaderCard extends StatelessWidget {
     );
   }
 }
+
+/// Shared rush-level card styling and location-based safety ranking for ghat cards.
+class GhatSafetyHelper {
+  static Color accentColor(double density) {
+    if (density < 30) return AppColors.safeGreen;
+    if (density <= 55) return AppColors.warnOrange;
+    if (density <= 80) return AppColors.busyOrange;
+    return AppColors.critRed;
+  }
+
+  static Color cardBgColor(double density) {
+    if (density < 30) return const Color(0xFFECFDF5); // Safe / Peaceful green tint
+    if (density <= 55) return const Color(0xFFFFFBEB); // Moderate amber tint
+    if (density <= 80) return const Color(0xFFFFF7ED); // Busy orange tint
+    return const Color(0xFFFEF2F2); // Heavy rush red tint
+  }
+
+  static Color cardBorderColor(double density) {
+    if (density < 30) return AppColors.safeGreen.withValues(alpha: 0.45);
+    if (density <= 55) return AppColors.warnOrange.withValues(alpha: 0.45);
+    if (density <= 80) return AppColors.busyOrange.withValues(alpha: 0.50);
+    return AppColors.critRed.withValues(alpha: 0.55);
+  }
+
+  static String comfortLabel(double density) {
+    if (density < 30) return 'Peaceful • Safe';
+    if (density <= 55) return 'Moderate';
+    if (density <= 80) return 'Busy';
+    return 'Heavy Rush';
+  }
+
+  /// Lower score = safer and closer to the user's current location.
+  static double safetyRankScore(double density, double? distanceKm) {
+    final rushWeight = density > 55 ? density * 1.6 : density;
+    if (distanceKm == null) return rushWeight;
+    return rushWeight + (distanceKm * 0.65);
+  }
+}

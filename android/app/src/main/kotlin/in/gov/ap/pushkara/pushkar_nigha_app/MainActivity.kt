@@ -61,15 +61,31 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LOCATION_CHANNEL)
             .setMethodCallHandler { call, result ->
-                if (call.method == "getCurrentPosition") {
-                    if (pendingLocationResult != null) {
-                        result.error("BUSY", "Location request already in progress.", null)
-                        return@setMethodCallHandler
+                when (call.method) {
+                    "getCurrentPosition" -> {
+                        if (pendingLocationResult != null) {
+                            result.error("BUSY", "Location request already in progress.", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingLocationResult = result
+                        requestLocationWithPermission()
                     }
-                    pendingLocationResult = result
-                    requestLocationWithPermission()
-                } else {
-                    result.notImplemented()
+                    "openExternalUrl" -> {
+                        val url = call.argument<String>("url")
+                        if (url.isNullOrBlank()) {
+                            result.error("INVALID_URL", "URL is empty.", null)
+                        } else {
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(intent)
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.error("OPEN_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
                 }
             }
 

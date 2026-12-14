@@ -1049,7 +1049,7 @@ List<ServiceItem> buildInitialServiceItems() {
       contact: '+91 94401 77890',
       updatedAt: '18 mins ago',
       notes: 'Held at Kotipalli Help Desk awaiting owner verification.',
-      caseType: 'item',
+      caseType: 'found-item',
       dressColor: 'Black Backpack',
     ),
     const ServiceItem(

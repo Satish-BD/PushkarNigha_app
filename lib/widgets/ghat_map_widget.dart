@@ -397,6 +397,68 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
             ),
         ];
 
+        final googleMapsBtn = Material(
+          color: AppColors.govNavy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: Color(0xFF1E3A8A)),
+          ),
+          elevation: 2,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () async {
+              double? destLat;
+              double? destLng;
+              if (_selectedGhatId != null) {
+                final matched = widget.ghats.where((g) => g.id == _selectedGhatId);
+                if (matched.isNotEmpty) {
+                  destLat = matched.first.lat;
+                  destLng = matched.first.lng;
+                }
+              }
+              if (destLat == null && userGhatTarget != null) {
+                destLat = userGhatTarget.ghat.lat;
+                destLng = userGhatTarget.ghat.lng;
+              }
+              if (destLat == null && widget.ghats.isNotEmpty) {
+                destLat = widget.ghats.first.lat;
+                destLng = widget.ghats.first.lng;
+              }
+              if (destLat == null || destLng == null) return;
+              final ok = await LocationService.openGoogleMapsDirections(
+                destLat: destLat,
+                destLng: destLng,
+                origin: _userLocation,
+              );
+              if (!ok && mounted) {
+                setState(() {
+                  _locationStatus = 'Could not open Google Maps on this device.';
+                });
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.directions_rounded, size: 14, color: Colors.white),
+                  const SizedBox(width: 5),
+                  Text(
+                    isCompactControls ? 'Maps Route' : 'Google Maps Route',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
         final myLocationBtn = Material(
           color: Colors.white.withValues(alpha: 0.96),
           shape: RoundedRectangleBorder(
@@ -458,6 +520,8 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
         final centerViewBtn = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            googleMapsBtn,
+            const SizedBox(width: 5),
             myLocationBtn,
             const SizedBox(width: 5),
             resetViewBtn,

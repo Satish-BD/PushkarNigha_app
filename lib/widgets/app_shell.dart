@@ -706,21 +706,18 @@ class _UserSidebarContent extends StatelessWidget {
                 if (!collapsed) ...[
                   const SizedBox(width: 12),
                   Expanded(
-                    child: InkWell(
-                      onTap: () => onNavigate(AppRoute.services),
-                      child: Text(
-                        'Ghat Services',
-                        style: TextStyle(
-                          color: isServicesActive
-                              ? Colors.white
-                              : const Color(0xFFCBD5E1),
-                          fontSize: 13,
-                          fontWeight: isServicesActive
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                    child: Text(
+                      'Ghat Services',
+                      style: TextStyle(
+                        color: isServicesActive
+                            ? Colors.white
+                            : const Color(0xFFCBD5E1),
+                        fontSize: 13,
+                        fontWeight: isServicesActive
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Icon(
