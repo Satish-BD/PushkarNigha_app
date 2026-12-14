@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
@@ -19,7 +19,8 @@ import 'water_supply_screen.dart';
 
 class ServicesScreen extends StatefulWidget {
   final String? initialCategory;
-  const ServicesScreen({super.key, this.initialCategory});
+  final String? initialGhat;
+  const ServicesScreen({super.key, this.initialCategory, this.initialGhat});
 
   @override
   State<ServicesScreen> createState() => _ServicesScreenState();
@@ -66,7 +67,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
     super.initState();
     _activeCat = widget.initialCategory ?? 'all';
     _formCategory = _activeCat != 'all' ? _activeCat : 'medical';
-    _formGhatId = kMonitoredGhats.first.id;
+    _selectedGhat = widget.initialGhat ?? 'all';
+    _formGhatId = (widget.initialGhat != null && widget.initialGhat != 'all')
+        ? widget.initialGhat!
+        : kMonitoredGhats.first.id;
     _fetchAll();
   }
 
@@ -77,19 +81,33 @@ class _ServicesScreenState extends State<ServicesScreen> {
     if (!_scopeApplied || _lastScope != scope) {
       _scopeApplied = true;
       _lastScope = scope;
-      _selectedGhat = scope ?? 'all';
-      _formGhatId = (scope != null && scope.isNotEmpty) ? scope : kMonitoredGhats.first.id;
+      if (scope != null && scope.isNotEmpty) {
+        _selectedGhat = scope;
+        _formGhatId = scope;
+      } else if (widget.initialGhat != null) {
+        _selectedGhat = widget.initialGhat!;
+        if (widget.initialGhat != 'all') {
+          _formGhatId = widget.initialGhat!;
+        }
+      }
     }
   }
 
   @override
   void didUpdateWidget(covariant ServicesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialCategory != oldWidget.initialCategory) {
+    if (widget.initialCategory != oldWidget.initialCategory ||
+        widget.initialGhat != oldWidget.initialGhat) {
       setState(() {
         _activeCat = widget.initialCategory ?? 'all';
         if (_activeCat != 'all') {
           _formCategory = _activeCat;
+        }
+        if (widget.initialGhat != null) {
+          _selectedGhat = widget.initialGhat!;
+          if (widget.initialGhat != 'all') {
+            _formGhatId = widget.initialGhat!;
+          }
         }
       });
     }
@@ -334,6 +352,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
     final auth = context.watch<AuthProvider>();
     final scope = auth.userGhatScope;
     final isAdmin = auth.isAdmin;
+    final isUserPortal = auth.isPilgrim;
+    final canBrowseAllGhats = isAdmin || isUserPortal;
     final scopedItems = _items.where((i) => scope == null || i.ghatId == scope).toList();
 
     final counts = <String, int>{'all': scopedItems.length};
@@ -345,19 +365,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
       color: AppColors.govBg,
       child: Column(
         children: [
-          _govHeaderBanner(scope, isAdmin),
+          _govHeaderBanner(scope, canBrowseAllGhats, isUserPortal),
           _categoryBar(counts),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _buildBody(scopedItems, scope, isAdmin),
+                : _buildBody(scopedItems, scope, isAdmin, isUserPortal),
           ),
         ],
       ),
     );
   }
 
-  Widget _govHeaderBanner(String? scope, bool isAdmin) {
+  Widget _govHeaderBanner(String? scope, bool canBrowseAllGhats, bool isUserPortal) {
     final isCategoryPage = _activeCat != 'all';
     final catMeta = kServiceCategories.where((c) => c.id == _activeCat).toList();
     final scopedGhatName = scope != null
@@ -407,9 +427,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
                       ),
                     ),
                     const Text('/', style: TextStyle(fontSize: 11, color: AppColors.govBorderStrong)),
-                    const Text(
-                      'ICCC RELIEF & AMENITIES',
-                      style: TextStyle(
+                    Text(
+                      isUserPortal ? 'PILGRIM FACILITIES & RELIEF' : 'ICCC RELIEF & AMENITIES',
+                      style: const TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.0,
@@ -419,9 +439,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   ],
                 )
               else
-                const Text(
-                  'GOVERNMENT OF ANDHRA PRADESH • ICCC RELIEF & AMENITIES',
-                  style: TextStyle(
+                Text(
+                  isUserPortal
+                      ? 'GODAVARI PUSHKARALU • PILGRIM FACILITIES & SERVICES'
+                      : 'GOVERNMENT OF ANDHRA PRADESH • ICCC RELIEF & AMENITIES',
+                  style: const TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.0,
@@ -433,7 +455,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
               Text(
                 isCategoryPage && catMeta.isNotEmpty
                     ? catMeta.first.label
-                    : 'Ghat Public Services & Emergency Dispatch',
+                    : (isUserPortal
+                        ? 'Ghat Facilities, Relief & Helpdesks'
+                        : 'Ghat Public Services & Emergency Dispatch'),
                 style: const TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
@@ -457,7 +481,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 const Text('●', style: TextStyle(fontSize: 8, color: AppColors.safeGreen)),
                 const SizedBox(width: 5),
                 Text(
-                  isAdmin ? 'All 12 Ghats Connected' : '$scopedGhatName Connected',
+                  canBrowseAllGhats ? 'All 12 Ghats Available' : '$scopedGhatName Connected',
                   style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.govMuted),
                 ),
               ],
@@ -630,7 +654,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     }
   }
 
-  Widget _buildBody(List<ServiceItem> scopedItems, String? scope, bool isAdmin) {
+  Widget _buildBody(List<ServiceItem> scopedItems, String? scope, bool isAdmin, bool isUserPortal) {
     if (_activeCat == 'water-supply') {
       return const WaterSupplyScreen();
     }
@@ -673,14 +697,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _hubHeader(isAdmin, scope),
+                _hubHeader(isAdmin, isUserPortal, scope),
                 const SizedBox(height: 14),
                 if (_activeCat != 'medical') ...[
                   _summaryCards(scopedItems),
                   const SizedBox(height: 14),
                 ],
                 if (_showAddForm) ...[
-                  _inlineLogRequestForm(scope),
+                  _inlineLogRequestForm(scope, isUserPortal),
                   const SizedBox(height: 14),
                 ],
                 if (_activeCat == 'medical') ...[
@@ -698,10 +722,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   const SizedBox(height: 14),
                 ],
                 if (_activeCat == 'transport') ...[
-                  _parkingControls(scope),
+                  _parkingControls(scope, isUserPortal),
                   const SizedBox(height: 14),
                 ],
-                _filterBar(scope, isAdmin),
+                _filterBar(scope, isAdmin || isUserPortal),
                 const SizedBox(height: 14),
                 if (filtered.isEmpty)
                   Container(
@@ -730,7 +754,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                         spacing: spacing,
                         runSpacing: spacing,
                         children: filtered
-                            .map((item) => SizedBox(width: width, child: _serviceCard(item)))
+                            .map((item) => SizedBox(width: width, child: _serviceCard(item, isUserPortal: isUserPortal)))
                             .toList(),
                       );
                     },
@@ -743,7 +767,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     );
   }
 
-  Widget _hubHeader(bool isAdmin, String? scope) {
+  Widget _hubHeader(bool isAdmin, bool isUserPortal, String? scope) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 540;
@@ -755,9 +779,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
-                  'Ghat Public Amenities & Relief Hub',
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.govText),
+                Text(
+                  isUserPortal ? 'Ghat Facilities & Services Directory' : 'Ghat Public Amenities & Relief Hub',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.govText),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -765,17 +789,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
                     color: AppColors.govTeal.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const Text(
-                    'LIVE DISPATCH',
-                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govTeal),
+                  child: Text(
+                    isUserPortal ? 'LIVE STATUS' : 'LIVE DISPATCH',
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govTeal),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 3),
-            const Text(
-              'Coordinate Medical Aid, Lost & Found, Water Supply, Sanitation, River Rescue, and Shuttles across all 12 ghats.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.govMuted),
+            Text(
+              isUserPortal
+                  ? 'Find Medical Aid, Lost & Found, Drinking Water, Bio-Toilets, River Rescue, and Free Shuttles & Parking across all 12 ghats.'
+                  : 'Coordinate Medical Aid, Lost & Found, Water Supply, Sanitation, River Rescue, and Shuttles across all 12 ghats.',
+              style: const TextStyle(fontSize: 11.5, color: AppColors.govMuted),
             ),
           ],
         );
@@ -784,7 +810,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
           spacing: 8,
           runSpacing: 6,
           children: [
-            if (isAdmin)
+            if (isAdmin && !isUserPortal)
               OutlinedButton.icon(
                 onPressed: _resetServices,
                 style: OutlinedButton.styleFrom(
@@ -815,7 +841,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
               ),
               icon: Icon(_showAddForm ? Icons.close : Icons.add, size: 15),
               label: Text(
-                _showAddForm ? 'Close Form' : 'Log Request',
+                _showAddForm
+                    ? 'Close Form'
+                    : (isUserPortal ? 'Request Help' : 'Log Request'),
                 style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
               ),
             ),
@@ -843,7 +871,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     );
   }
 
-  Widget _inlineLogRequestForm(String? scope) {
+  Widget _inlineLogRequestForm(String? scope, bool isUserPortal) {
     final ghatList = scope != null
         ? kMonitoredGhats.where((g) => g.id == scope).toList()
         : kMonitoredGhats;
@@ -861,18 +889,20 @@ class _ServicesScreenState extends State<ServicesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Wrap(
+          Wrap(
             spacing: 8,
             runSpacing: 4,
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                'NEW SERVICE DISPATCH / INCIDENT LOG',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govGreen),
+                isUserPortal
+                    ? 'REQUEST ASSISTANCE OR REPORT FACILITY ISSUE'
+                    : 'NEW SERVICE DISPATCH / INCIDENT LOG',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govGreen),
               ),
               Text(
-                'Synced to ICCC dispatch state',
-                style: TextStyle(fontSize: 10.5, color: AppColors.govMuted),
+                isUserPortal ? 'Sent to nearest Ghat Helpdesk' : 'Synced to ICCC dispatch state',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted),
               ),
             ],
           ),
@@ -1005,7 +1035,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                 ),
                 icon: const Icon(Icons.send, size: 14),
-                label: const Text('Dispatch & Log', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                label: Text(
+                  isUserPortal ? 'Submit Request' : 'Dispatch & Log',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
               );
               if (wide) {
                 return Row(
@@ -1242,7 +1275,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     );
   }
 
-  Widget _parkingControls(String? scope) {
+  Widget _parkingControls(String? scope, bool isUserPortal) {
     final effectiveGhat = _effectiveGhat(scope);
     final lots = kServiceLocationPoints
         .where((p) =>
@@ -1261,18 +1294,22 @@ class _ServicesScreenState extends State<ServicesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Wrap(
+          Wrap(
             spacing: 8,
             runSpacing: 2,
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                'Live Parking Lot Occupancy Controls',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.govText),
+                isUserPortal
+                    ? 'Live Parking Space & Shuttle Availability'
+                    : 'Live Parking Lot Occupancy Controls',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.govText),
               ),
               Text(
-                'Updates sync live to Admin & Parking Map',
-                style: TextStyle(fontSize: 10.5, color: AppColors.govMuted),
+                isUserPortal
+                    ? 'Check free spaces before driving to the ghat'
+                    : 'Updates sync live to Admin & Parking Map',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted),
               ),
             ],
           ),
@@ -1293,77 +1330,145 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   final total = lot.totalSpaces ?? 0;
                   final occupied = _parkingOverrides[lot.id] ?? lot.occupiedSpaces ?? 0;
                   final available = (total - occupied).clamp(0, total);
+                  final occRatio = total > 0 ? (occupied / total).clamp(0.0, 1.0) : 0.0;
+                  final badgeColor = occRatio >= 0.9
+                      ? AppColors.critRed
+                      : occRatio >= 0.7
+                          ? AppColors.warnOrange
+                          : AppColors.transportEmerald;
+                  final badgeText = occRatio >= 0.9
+                      ? 'Nearly Full'
+                      : occRatio >= 0.7
+                          ? 'Filling Fast'
+                          : 'Spaces Open';
+
                   return SizedBox(
                     width: width,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(7),
                         border: Border.all(color: AppColors.govBorder),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
+                      child: isUserPortal
+                          ? Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  lot.name,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.govText),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        lot.name,
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.govText),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: badgeColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        badgeText,
+                                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: badgeColor),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 4),
                                 Text(
-                                  '$available / $total Free',
-                                  style: const TextStyle(
+                                  '${lot.ghatName} • Shuttle ${lot.secondaryValue}',
+                                  style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted),
+                                ),
+                                const SizedBox(height: 6),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    value: occRatio,
+                                    minHeight: 5,
+                                    backgroundColor: AppColors.govSurfaceMuted,
+                                    color: badgeColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  '$available / $total Free Spaces',
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.transportEmerald,
+                                    fontWeight: FontWeight.w800,
+                                    color: badgeColor,
                                     fontFamily: 'monospace',
                                   ),
                                 ),
                               ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [-10, -1, 1, 10].map((d) {
-                              return Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: AppColors.govBorder),
+                            )
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        lot.name,
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.govText),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '$available / $total Free',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.transportEmerald,
+                                          fontFamily: 'monospace',
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  child: Material(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(4),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
-                                      onTap: () => _adjustParking(lot, d),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                                        child: Text(
-                                          d > 0 ? '+$d' : '$d',
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
-                                            fontFamily: 'monospace',
-                                            color: AppColors.govSecondary,
+                                ),
+                                const SizedBox(width: 6),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [-10, -1, 1, 10].map((d) {
+                                    return Padding(
+                                      padding: const EdgeInsets.only(left: 4),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(4),
+                                          border: Border.all(color: AppColors.govBorder),
+                                        ),
+                                        child: Material(
+                                          color: const Color(0xFFF8FAFC),
+                                          borderRadius: BorderRadius.circular(4),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () => _adjustParking(lot, d),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                                              child: Text(
+                                                d > 0 ? '+$d' : '$d',
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontFamily: 'monospace',
+                                                  color: AppColors.govSecondary,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ),
+                                    );
+                                  }).toList(),
                                 ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
+                              ],
+                            ),
                     ),
                   );
                 }).toList(),
@@ -1545,10 +1650,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
     );
   }
 
-  Widget _serviceCard(ServiceItem item) {
+  Widget _serviceCard(ServiceItem item, {bool isUserPortal = true}) {
     final catMeta = kServiceCategories.where((c) => c.id == item.category);
     final accent = catMeta.isNotEmpty ? catMeta.first.accentColor : AppColors.govTeal;
-    final st = _statusStyle(item.status);
+    final st = _statusStyle(item.status, isUserPortal: isUserPortal);
     final locked = item.status == 'resolved' || item.statusLocked;
     final hasImage = item.imageUrl != null && item.imageUrl!.trim().isNotEmpty;
 
@@ -1579,19 +1684,20 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           item.id,
                           style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF94A3B8), fontFamily: 'monospace'),
                         ),
-                        const Text(' • ', style: TextStyle(fontSize: 10, color: Color(0xFFCBD5E1))),
-                        Flexible(
-                          child: Text(
-                            catMeta.isNotEmpty ? catMeta.first.shortLabel : item.category,
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.govMuted),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        const Text('•', style: TextStyle(fontSize: 10, color: Color(0xFFCBD5E1))),
+                        Text(
+                          catMeta.isNotEmpty ? catMeta.first.shortLabel : item.category,
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.govMuted),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -1672,7 +1778,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                 ),
                               ),
                             ),
-                            if (!locked)
+                            if (!locked && !isUserPortal)
                               Material(
                                 color: Colors.transparent,
                                 child: InkWell(
@@ -1694,7 +1800,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   ],
                 ),
               )
-            else if (!locked)
+            else if (!locked && !isUserPortal)
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
@@ -1766,16 +1872,28 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.phone_outlined, size: 11, color: AppColors.govMuted),
-                  const SizedBox(width: 3),
-                  Text(
-                    item.contact,
-                    style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted, fontFamily: 'monospace'),
+              InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: item.contact));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Helpline ${item.contact} copied')),
+                  );
+                },
+                borderRadius: BorderRadius.circular(4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.phone_outlined, size: 11, color: AppColors.govTeal),
+                      const SizedBox(width: 3),
+                      Text(
+                        item.contact,
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.govTeal, fontFamily: 'monospace'),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ],
           ),
@@ -1785,13 +1903,26 @@ class _ServicesScreenState extends State<ServicesScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Updated ${item.updatedAt}',
+                  '${item.metricLabel}: ${item.updatedAt}',
                   style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontFamily: 'monospace'),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 6),
-              if (locked)
+              if (isUserPortal)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.govSurfaceAlt,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: AppColors.govBorder),
+                  ),
+                  child: Text(
+                    item.district,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.govSecondary),
+                  ),
+                )
+              else if (locked)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
@@ -1859,16 +1990,31 @@ class _ServicesScreenState extends State<ServicesScreen> {
     );
   }
 
-  _ServiceStatusStyle _statusStyle(String status) {
+  _ServiceStatusStyle _statusStyle(String status, {bool isUserPortal = false}) {
     switch (status) {
       case 'critical':
-        return const _ServiceStatusStyle('URGENT', Color(0xFFB91C1C), Color(0x1FEF4444), Color(0x52EF4444));
+        return _ServiceStatusStyle(
+          isUserPortal ? 'HIGH DEMAND' : 'URGENT',
+          const Color(0xFFB91C1C),
+          const Color(0x1FEF4444),
+          const Color(0x52EF4444),
+        );
       case 'attention':
-        return const _ServiceStatusStyle('NEEDS ACTION', Color(0xFFB45309), Color(0x24F59E0B), Color(0x59F59E0B));
+        return _ServiceStatusStyle(
+          isUserPortal ? 'ACTIVE / BUSY' : 'NEEDS ACTION',
+          const Color(0xFFB45309),
+          const Color(0x24F59E0B),
+          const Color(0x59F59E0B),
+        );
       case 'resolved':
         return const _ServiceStatusStyle('RESOLVED', Color(0xFF475569), Color(0x1F64748B), Color(0x4064748B));
       default:
-        return const _ServiceStatusStyle('OPERATIONAL', Color(0xFF047857), Color(0x1F10B981), Color(0x4D10B981));
+        return _ServiceStatusStyle(
+          isUserPortal ? 'AVAILABLE' : 'OPERATIONAL',
+          const Color(0xFF047857),
+          const Color(0x1F10B981),
+          const Color(0x4D10B981),
+        );
     }
   }
 }

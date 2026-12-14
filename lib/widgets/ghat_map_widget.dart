@@ -97,6 +97,7 @@ class GhatMapWidget extends StatefulWidget {
   final Map<String, GhatCounterState>? liveStates;
   final Map<String, bool>? alertGhatIds;
   final bool showOperators;
+  final bool isUserPortal;
   final double height;
   final void Function(GhatData ghat)? onGhatTap;
   final void Function(String category)? onOpenServiceCategory;
@@ -106,7 +107,8 @@ class GhatMapWidget extends StatefulWidget {
     required this.ghats,
     this.liveStates,
     this.alertGhatIds,
-    this.showOperators = true,
+    this.showOperators = false,
+    this.isUserPortal = true,
     this.height = 360,
     this.onGhatTap,
     this.onOpenServiceCategory,
@@ -337,37 +339,39 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
         final isCompactControls = constraints.maxWidth < 460;
 
         final layerPills = <Widget>[
-          _layerTogglePill(
-            active: _showOperators,
-            activeColor: AppColors.indigoOperator,
-            leading: CustomPaint(
-              size: const Size(10, 10),
-              painter: _TriangleMarkerPainter(
-                fillColor:
-                    _showOperators ? Colors.white : AppColors.indigoOperator,
-                strokeWidth: 0,
-              ),
-            ),
-            icon: Icons.people_outline,
-            label: 'Operators (${visibleOperators.length})',
-            onTap: () {
-              setState(() {
-                _showOperators = !_showOperators;
-                if (!_showOperators) _selectedOperatorId = null;
-              });
-            },
-          ),
-          if (_showOperators)
+          if (!widget.isUserPortal) ...[
             _layerTogglePill(
-              active: _showConnections,
-              activeColor: AppColors.govTeal,
-              icon: Icons.alt_route,
-              label: _showConnections
-                  ? 'Links (${visibleOperators.length})'
-                  : 'Links Off',
-              onTap: () =>
-                  setState(() => _showConnections = !_showConnections),
+              active: _showOperators,
+              activeColor: AppColors.indigoOperator,
+              leading: CustomPaint(
+                size: const Size(10, 10),
+                painter: _TriangleMarkerPainter(
+                  fillColor:
+                      _showOperators ? Colors.white : AppColors.indigoOperator,
+                  strokeWidth: 0,
+                ),
+              ),
+              icon: Icons.people_outline,
+              label: 'Operators (${visibleOperators.length})',
+              onTap: () {
+                setState(() {
+                  _showOperators = !_showOperators;
+                  if (!_showOperators) _selectedOperatorId = null;
+                });
+              },
             ),
+            if (_showOperators)
+              _layerTogglePill(
+                active: _showConnections,
+                activeColor: AppColors.govTeal,
+                icon: Icons.alt_route,
+                label: _showConnections
+                    ? 'Links (${visibleOperators.length})'
+                    : 'Links Off',
+                onTap: () =>
+                    setState(() => _showConnections = !_showConnections),
+              ),
+          ],
           _layerTogglePill(
             active: _showWaterSupply,
             activeColor: AppColors.waterBlue,
@@ -792,19 +796,28 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
                               runSpacing: 4,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                _legendShapeDot(AppColors.safeGreen, 'Ghat'),
-                                _legendTriangle(AppColors.indigoOperator, 'Operator'),
+                                _legendShapeDot(AppColors.safeGreen,
+                                    widget.isUserPortal ? 'Peaceful' : 'Ghat'),
+                                if (!widget.isUserPortal)
+                                  _legendTriangle(
+                                      AppColors.indigoOperator, 'Operator'),
                                 _legendDiamond(AppColors.waterBlue, 'Water'),
                                 if (_userLocation != null)
                                   _legendShapeDot(AppColors.linkBlue, 'You'),
                                 if (!isCompactLegend) ...[
-                                  _legendDashedLine(AppColors.govTeal, 'Link'),
-                                  if (_userLocation != null && _showUserGhatLink)
-                                    _legendDashedLine(AppColors.linkBlue, 'My Ghat'),
+                                  if (!widget.isUserPortal)
+                                    _legendDashedLine(
+                                        AppColors.govTeal, 'Link'),
+                                  if (_userLocation != null &&
+                                      _showUserGhatLink)
+                                    _legendDashedLine(
+                                        AppColors.linkBlue, 'My Ghat'),
                                   const SizedBox(width: 2),
-                                  _legendShapeDot(AppColors.warnOrange, 'Warn'),
+                                  _legendShapeDot(AppColors.warnOrange,
+                                      widget.isUserPortal ? 'Moderate' : 'Warn'),
                                   _legendShapeDot(AppColors.busyOrange, 'Busy'),
-                                  _legendShapeDot(AppColors.critRed, 'Crit'),
+                                  _legendShapeDot(AppColors.critRed,
+                                      widget.isUserPortal ? 'Heavy' : 'Crit'),
                                 ],
                               ],
                             ),
@@ -1117,10 +1130,18 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
     final risk = _riskForGhat(g, st);
     final color = getRiskColor(risk);
     final fmt = NumberFormat('#,##,###');
-    final assignedOps =
-        visibleOperators.where((op) => op.assignedGhatId == g.id).toList();
+    final assignedOps = widget.isUserPortal
+        ? const <MapOperator>[]
+        : visibleOperators.where((op) => op.assignedGhatId == g.id).toList();
     final nearbyServices =
-        _serviceItems.where((s) => s.ghatId == g.id).take(3).toList();
+        _serviceItems.where((s) => s.ghatId == g.id).take(6).toList();
+    final comfortLabel = density < 30
+        ? 'PEACEFUL'
+        : density <= 55
+            ? 'MODERATE'
+            : density <= 80
+                ? 'BUSY'
+                : 'HEAVY CROWD';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1169,7 +1190,7 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  risk.toUpperCase(),
+                  widget.isUserPortal ? comfortLabel : risk.toUpperCase(),
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w800,
@@ -1184,12 +1205,20 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
           ),
           const SizedBox(height: 12),
           Row(
-            children: [
-              _overlayStat('LIVE CROWD', fmt.format(crowd), AppColors.govText),
-              _overlayStat('OCCUPANCY', '${density.toStringAsFixed(1)}%', color),
-              _overlayStat('CAPACITY', fmt.format(cap), AppColors.govMuted),
-              _overlayStat('CAMERAS', '${g.camerasCount}', AppColors.govTeal),
-            ],
+            children: widget.isUserPortal
+                ? [
+                    _overlayStat('COMFORT', comfortLabel, color),
+                    _overlayStat(
+                        'CROWD LEVEL', '${density.toStringAsFixed(0)}%', color),
+                    _overlayStat('VISITORS', fmt.format(crowd), AppColors.govText),
+                    _overlayStat('CAPACITY', fmt.format(cap), AppColors.govMuted),
+                  ]
+                : [
+                    _overlayStat('LIVE CROWD', fmt.format(crowd), AppColors.govText),
+                    _overlayStat('OCCUPANCY', '${density.toStringAsFixed(1)}%', color),
+                    _overlayStat('CAPACITY', fmt.format(cap), AppColors.govMuted),
+                    _overlayStat('CAMERAS', '${g.camerasCount}', AppColors.govTeal),
+                  ],
           ),
           const SizedBox(height: 10),
           ClipRRect(
@@ -1207,7 +1236,11 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
             children: [
               Expanded(
                 child: Text(
-                  'AI Prediction: ${g.aiTrend}',
+                  widget.isUserPortal
+                      ? (density < 50
+                          ? 'Recommended for comfortable Snanam'
+                          : 'Moderate to high visitor flow')
+                      : 'AI Prediction: ${g.aiTrend}',
                   style: GovStyles.tabular(fontSize: 10, color: AppColors.govMuted),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1300,7 +1333,13 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              srv.id,
+                              widget.isUserPortal
+                                  ? (kServiceCategories
+                                          .where((c) => c.id == srv.category)
+                                          .firstOrNull
+                                          ?.shortLabel ??
+                                      srv.category)
+                                  : srv.id,
                               style: const TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,

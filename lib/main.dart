@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'core/theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/socket_provider.dart';
 import 'screens/auth_screens.dart';
-import 'screens/monitoring_screen.dart';
-import 'screens/overview_screen.dart';
-import 'screens/reporting_screen.dart';
+import 'screens/ghats_screen.dart';
+import 'screens/help_profile_screen.dart';
 import 'screens/services_screen.dart';
-import 'screens/telemetry_screens.dart';
-import 'screens/users_screen.dart';
+import 'screens/user_home_screen.dart';
 import 'widgets/app_shell.dart';
 
 void main() {
@@ -31,7 +30,7 @@ class PushkarNighaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Pushkara Nigha ICCC',
+      title: 'Pushkara Nigha • Pilgrim Portal',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: const _RootGate(),
@@ -47,28 +46,22 @@ class _RootGate extends StatefulWidget {
 }
 
 class _RootGateState extends State<_RootGate> {
-  AppRoute? _route;
+  AppRoute _route = AppRoute.home;
   String? _serviceCategory;
+  String? _serviceGhat;
   String? _lastAuthUserKey;
   bool _socketStarted = false;
 
-  bool _isAllowedRoute(AppRoute route, AuthProvider auth) {
-    if (auth.isAdmin) {
-      return route == AppRoute.overview ||
-          route == AppRoute.monitoring ||
-          route == AppRoute.services ||
-          route == AppRoute.reporting ||
-          route == AppRoute.alerts ||
-          route == AppRoute.users;
-    }
-    if (auth.isTeamLead) {
-      return route == AppRoute.alerts;
-    }
-    return route == AppRoute.monitoring ||
-        route == AppRoute.services ||
-        route == AppRoute.reporting ||
-        route == AppRoute.alerts ||
-        route == AppRoute.users;
+  void _navigateTo(
+    AppRoute route, {
+    String? serviceCategory,
+    String? ghatId,
+  }) {
+    setState(() {
+      _route = route;
+      _serviceCategory = serviceCategory;
+      _serviceGhat = ghatId;
+    });
   }
 
   @override
@@ -85,22 +78,19 @@ class _RootGateState extends State<_RootGate> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 54,
+                  height: 54,
                   decoration: BoxDecoration(
-                    color: AppColors.authNavy,
+                    gradient: const LinearGradient(
+                      colors: [AppColors.govGreen, AppColors.govTeal],
+                    ),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
                   ),
                   alignment: Alignment.center,
-                  child: const Text(
-                    'PN',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                    ),
+                  child: const Icon(
+                    Icons.water_rounded,
+                    color: Colors.white,
+                    size: 28,
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -114,9 +104,13 @@ class _RootGateState extends State<_RootGate> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Connecting to Pushkara Nigha ICCC...',
+                  'Loading Pushkara Nigha Pilgrim Guide...',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -133,84 +127,71 @@ class _RootGateState extends State<_RootGate> {
           context.read<SocketProvider>().disconnect();
         });
       }
-      _route = null;
+      _route = AppRoute.home;
       _serviceCategory = null;
+      _serviceGhat = null;
       _lastAuthUserKey = null;
       return const LoginScreen();
     }
 
-    if (auth.isTeamLead && auth.requirePasswordChange) {
-      return const ChangePasswordScreen();
-    }
-
-    // Admin lands on Overview; Team Lead lands on Alerts (locked);
-    // Supervisor/Operator lands on Monitoring.
     final currentUserKey = '${auth.user?.id ?? ''}|${auth.user?.role ?? ''}';
     final userChanged = _lastAuthUserKey != currentUserKey;
-    final defaultRoute = auth.isAdmin
-        ? AppRoute.overview
-        : (auth.isTeamLead ? AppRoute.alerts : AppRoute.monitoring);
-    final candidateRoute = (_route == null || userChanged) ? defaultRoute : _route!;
-    final effectiveRoute = _isAllowedRoute(candidateRoute, auth)
-        ? candidateRoute
-        : defaultRoute;
-
     if (userChanged) {
       _lastAuthUserKey = currentUserKey;
+      _route = AppRoute.home;
       _serviceCategory = null;
+      _serviceGhat = null;
     }
-    _route = effectiveRoute;
 
-    final socketProvider = context.read<SocketProvider>();
-    if (!_socketStarted || userChanged || socketProvider.isTeamLeadMode != auth.isTeamLead) {
+    if (!_socketStarted || userChanged) {
       _socketStarted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        context.read<SocketProvider>().connect(isTeamLead: auth.isTeamLead);
+        context.read<SocketProvider>().connect(isTeamLead: false);
       });
     }
 
     return AppShell(
-      currentRoute: effectiveRoute,
+      currentRoute: _route,
       selectedServiceCategory: _serviceCategory,
-      onNavigate: (r, {serviceCategory}) {
-        if (!_isAllowedRoute(r, auth)) {
-          setState(() {
-            _route = defaultRoute;
-            _serviceCategory = null;
-          });
-          return;
-        }
-        setState(() {
-          _route = r;
-          _serviceCategory = serviceCategory;
-        });
-      },
-      child: _buildPage(effectiveRoute),
+      onNavigate: _navigateTo,
+      child: _buildPage(_route),
     );
   }
 
   Widget _buildPage(AppRoute route) {
     switch (route) {
-      case AppRoute.overview:
-        return OverviewScreen(
-          onNavigateToServices: ({category}) {
-            setState(() {
-              _route = AppRoute.services;
-              _serviceCategory = category;
-            });
-          },
+      case AppRoute.home:
+        return UserHomeScreen(
+          onOpenGhats: () => _navigateTo(AppRoute.ghats),
+          onOpenHelp: () => _navigateTo(AppRoute.help),
+          onOpenServices: ({category, ghatId}) => _navigateTo(
+            AppRoute.services,
+            serviceCategory: category,
+            ghatId: ghatId,
+          ),
         );
-      case AppRoute.monitoring:
-        return const MonitoringScreen();
+      case AppRoute.ghats:
+        return GhatsScreen(
+          onOpenServices: ({category, ghatId}) => _navigateTo(
+            AppRoute.services,
+            serviceCategory: category,
+            ghatId: ghatId,
+          ),
+        );
       case AppRoute.services:
-        return ServicesScreen(initialCategory: _serviceCategory);
-      case AppRoute.reporting:
-        return const ReportingScreen();
-      case AppRoute.alerts:
-        return const AlertsScreen();
-      case AppRoute.users:
-        return const UsersScreen();
+        return ServicesScreen(
+          initialCategory: _serviceCategory,
+          initialGhat: _serviceGhat,
+        );
+      case AppRoute.help:
+        return HelpProfileScreen(
+          onOpenServices: ({category, ghatId}) => _navigateTo(
+            AppRoute.services,
+            serviceCategory: category,
+            ghatId: ghatId,
+          ),
+        );
     }
   }
 }

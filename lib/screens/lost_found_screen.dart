@@ -752,13 +752,16 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
   @override
   Widget build(BuildContext context) {
     bool isAdmin = true;
+    bool isUserPortal = true;
     String? scope;
     try {
       final auth = context.watch<AuthProvider>();
       isAdmin = auth.isAdmin;
+      isUserPortal = auth.isPilgrim;
       scope = auth.userGhatScope;
     } catch (_) {}
 
+    final canBrowseAllGhats = isAdmin || isUserPortal;
     final effectiveGhat = scope ?? _ghatFilter;
     final activeCount = _localItems.where((i) => i.status != 'resolved').length;
     final resolvedCount = _localItems.where((i) => i.status == 'resolved').length;
@@ -799,7 +802,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _header(isAdmin),
+                _header(isAdmin, isUserPortal),
                 const SizedBox(height: 14),
                 _summaryStrip(activeCount, resolvedCount, medicalActive, lostOpen, waterAlerts),
                 if (matches.isNotEmpty) ...[
@@ -808,14 +811,14 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 ],
                 if (_showAddForm) ...[
                   const SizedBox(height: 14),
-                  _inlineLogCaseForm(isAdmin, scope),
+                  _inlineLogCaseForm(canBrowseAllGhats, scope, isUserPortal),
                 ],
                 const SizedBox(height: 14),
                 ServiceLocationMap(category: 'lost-found', selectedGhat: effectiveGhat),
                 const SizedBox(height: 14),
                 _caseTabs(),
                 const SizedBox(height: 12),
-                _filterBar(isAdmin, effectiveGhat),
+                _filterBar(canBrowseAllGhats, effectiveGhat),
                 const SizedBox(height: 14),
                 if (lnfItems.isEmpty)
                   Container(
@@ -844,7 +847,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                         spacing: spacing,
                         runSpacing: spacing,
                         children: lnfItems
-                            .map((item) => SizedBox(width: width, child: _lostFoundCard(item)))
+                            .map((item) => SizedBox(width: width, child: _lostFoundCard(item, isUserPortal: isUserPortal)))
                             .toList(),
                       );
                     },
@@ -857,7 +860,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     );
   }
 
-  Widget _header(bool isAdmin) {
+  Widget _header(bool isAdmin, bool isUserPortal) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 540;
@@ -869,9 +872,9 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
-                  'Lost & Found Reunification Hub',
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.govText),
+                Text(
+                  isUserPortal ? 'Lost & Found & Pilgrim Helpdesk' : 'Lost & Found Reunification Hub',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.govText),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -879,17 +882,19 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                     color: AppColors.govTeal.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const Text(
-                    'LIVE SYNC',
-                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govTeal),
+                  child: Text(
+                    isUserPortal ? '24×7 HELPDESK' : 'LIVE SYNC',
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govTeal),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 3),
-            const Text(
-              'Coordinate missing devotees, found persons, and pilgrim belongings across all ghat helpdesks.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.govMuted),
+            Text(
+              isUserPortal
+                  ? 'Find lost family members or belongings, locate helpdesks on the map, or report a missing person/item.'
+                  : 'Coordinate missing devotees, found persons, and pilgrim belongings across all ghat helpdesks.',
+              style: const TextStyle(fontSize: 11.5, color: AppColors.govMuted),
             ),
           ],
         );
@@ -898,7 +903,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
           spacing: 8,
           runSpacing: 6,
           children: [
-            if (isAdmin)
+            if (isAdmin && !isUserPortal)
               OutlinedButton.icon(
                 onPressed: () => _resetDemo(isAdmin),
                 style: OutlinedButton.styleFrom(
@@ -922,7 +927,9 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
               ),
               icon: Icon(_showAddForm ? Icons.close : Icons.add, size: 15),
               label: Text(
-                _showAddForm ? 'Close Form' : 'Log Case',
+                _showAddForm
+                    ? 'Close Form'
+                    : (isUserPortal ? 'Report Missing / Found' : 'Log Case'),
                 style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
               ),
             ),
@@ -1078,8 +1085,8 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     );
   }
 
-  Widget _inlineLogCaseForm(bool isAdmin, String? scope) {
-    final ghatList = isAdmin
+  Widget _inlineLogCaseForm(bool canSelectGhat, String? scope, bool isUserPortal) {
+    final ghatList = canSelectGhat
         ? kMonitoredGhats
         : kMonitoredGhats.where((g) => g.id == scope).toList();
     final selectedFormGhat = ghatList.any((g) => g.id == _formGhatId)
@@ -1096,18 +1103,20 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Wrap(
+          Wrap(
             spacing: 8,
             runSpacing: 4,
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                'NEW LOST & FOUND CASE LOG',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govGreen),
+                isUserPortal
+                    ? 'REPORT MISSING PERSON OR LOST ITEM'
+                    : 'NEW LOST & FOUND CASE LOG',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.govGreen),
               ),
               Text(
-                'Synced live across ICCC & Ghat Booths',
-                style: TextStyle(fontSize: 10.5, color: AppColors.govMuted),
+                isUserPortal ? 'Notifies ghat helpdesk booths immediately' : 'Synced live across ICCC & Ghat Booths',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.govMuted),
               ),
             ],
           ),
@@ -1146,7 +1155,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                       items: ghatList
                           .map((g) => DropdownMenuItem(value: g.id, child: Text('${g.name} (${g.district})', overflow: TextOverflow.ellipsis)))
                           .toList(),
-                      onChanged: isAdmin ? (v) => setState(() => _formGhatId = v ?? selectedFormGhat) : null,
+                      onChanged: canSelectGhat ? (v) => setState(() => _formGhatId = v ?? selectedFormGhat) : null,
                     ),
                   ),
                   SizedBox(
@@ -1373,7 +1382,10 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),
               icon: const Icon(Icons.send, size: 14),
-              label: const Text('Dispatch & Log', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              label: Text(
+                isUserPortal ? 'Submit Report' : 'Dispatch & Log',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
             ),
           ),
         ],
@@ -1493,8 +1505,8 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     );
   }
 
-  Widget _lostFoundCard(ServiceItem item) {
-    final st = _statusStyle(item.status);
+  Widget _lostFoundCard(ServiceItem item, {bool isUserPortal = true}) {
+    final st = _statusStyle(item.status, isUserPortal: isUserPortal);
     final locked = item.status == 'resolved' || item.statusLocked;
     final caseLabel = _caseTypeLabels[item.caseType] ?? 'Lost & Found';
 
@@ -1525,19 +1537,20 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           item.id,
                           style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF94A3B8), fontFamily: 'monospace'),
                         ),
-                        const Text(' • ', style: TextStyle(fontSize: 10, color: Color(0xFFCBD5E1))),
-                        Flexible(
-                          child: Text(
-                            caseLabel,
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        const Text('•', style: TextStyle(fontSize: 10, color: Color(0xFFCBD5E1))),
+                        Text(
+                          caseLabel,
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -1657,7 +1670,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                               ),
                             ),
                           ),
-                          if (!locked)
+                          if (!locked && !isUserPortal)
                             Material(
                               color: Colors.transparent,
                               child: InkWell(
@@ -1679,7 +1692,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 ],
               ),
             )
-          else if (!locked)
+          else if (!locked && !isUserPortal)
             Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
@@ -1746,34 +1759,36 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.print_outlined, size: 11, color: AppColors.govSecondary),
+                            Icon(Icons.share_outlined, size: 11, color: AppColors.govSecondary),
                             SizedBox(width: 3),
-                            Text('Poster', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.govSecondary)),
+                            Text('Notice', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.govSecondary)),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Material(
-                    color: const Color(0xFFF0F9FF),
-                    borderRadius: BorderRadius.circular(4),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => _showCctvDialog(item),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.videocam_outlined, size: 11, color: Color(0xFF0369A1)),
-                            SizedBox(width: 3),
-                            Text('CCTV', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF0369A1))),
-                          ],
+                  if (!isUserPortal) ...[
+                    const SizedBox(width: 6),
+                    Material(
+                      color: const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(4),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _showCctvDialog(item),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.videocam_outlined, size: 11, color: Color(0xFF0369A1)),
+                              SizedBox(width: 3),
+                              Text('CCTV', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF0369A1))),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],
@@ -1814,7 +1829,33 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              if (locked)
+              if (isUserPortal)
+                InkWell(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: item.contact));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Helpdesk ${item.contact} copied')),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(5),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.phone_outlined, size: 12, color: Color(0xFF047857)),
+                        SizedBox(width: 4),
+                        Text('Call Helpdesk', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF047857))),
+                      ],
+                    ),
+                  ),
+                )
+              else if (locked)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
@@ -1897,16 +1938,36 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     );
   }
 
-  _LnfStatusStyle _statusStyle(String status) {
+  _LnfStatusStyle _statusStyle(String status, {bool isUserPortal = false}) {
     switch (status) {
       case 'critical':
-        return const _LnfStatusStyle('URGENT', Color(0xFFB91C1C), Color(0x1FEF4444), Color(0x52EF4444));
+        return _LnfStatusStyle(
+          isUserPortal ? 'URGENT HELP' : 'URGENT',
+          const Color(0xFFB91C1C),
+          const Color(0x1FEF4444),
+          const Color(0x52EF4444),
+        );
       case 'attention':
-        return const _LnfStatusStyle('NEEDS ACTION', Color(0xFFB45309), Color(0x24F59E0B), Color(0x59F59E0B));
+        return _LnfStatusStyle(
+          isUserPortal ? 'ACTIVE CASE' : 'NEEDS ACTION',
+          const Color(0xFFB45309),
+          const Color(0x24F59E0B),
+          const Color(0x59F59E0B),
+        );
       case 'resolved':
-        return const _LnfStatusStyle('RESOLVED', Color(0xFF475569), Color(0x1F64748B), Color(0x4064748B));
+        return _LnfStatusStyle(
+          isUserPortal ? 'REUNITED' : 'RESOLVED',
+          const Color(0xFF475569),
+          const Color(0x1F64748B),
+          const Color(0x4064748B),
+        );
       default:
-        return const _LnfStatusStyle('OPERATIONAL', Color(0xFF047857), Color(0x1F10B981), Color(0x4D10B981));
+        return _LnfStatusStyle(
+          isUserPortal ? 'BOOTH OPEN' : 'OPERATIONAL',
+          const Color(0xFF047857),
+          const Color(0x1F10B981),
+          const Color(0x4D10B981),
+        );
     }
   }
 }

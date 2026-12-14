@@ -2,7 +2,8 @@ class AppUser {
   final String id;
   final String name;
   final String email;
-  final String role; // admin | operator | supervisor | team_lead
+  final String? phone;
+  final String role; // pilgrim | admin | operator | supervisor | team_lead
   final String? assignedDistrict;
   final String? assignedGhat;
   final String? assignedService; // all | medical | lost-found | water-supply | sanitation | rescue | transport
@@ -15,6 +16,7 @@ class AppUser {
     required this.id,
     required this.name,
     required this.email,
+    this.phone,
     required this.role,
     this.assignedDistrict,
     this.assignedGhat,
@@ -25,6 +27,11 @@ class AppUser {
     this.lastLogin,
   });
 
+  bool get isPilgrim {
+    final lower = role.toLowerCase();
+    return lower == 'pilgrim' || lower == 'user';
+  }
+
   bool get isAdmin => role.toLowerCase() == 'admin';
   bool get isTeamLead => role.toLowerCase() == 'team_lead';
   bool get isSupervisor {
@@ -34,12 +41,16 @@ class AppUser {
 
   bool get canManageTeamLeads => isAdmin || isSupervisor;
 
+  String get contactLabel =>
+      (phone != null && phone!.trim().isNotEmpty) ? phone!.trim() : email;
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? 'Operator',
+      name: json['name']?.toString() ?? 'Pilgrim',
       email: json['email']?.toString() ?? '',
-      role: json['role']?.toString() ?? 'operator',
+      phone: json['phone']?.toString(),
+      role: json['role']?.toString() ?? 'pilgrim',
       assignedDistrict: json['assignedDistrict']?.toString(),
       assignedGhat: json['assignedGhat']?.toString(),
       assignedService: json['assignedService']?.toString(),

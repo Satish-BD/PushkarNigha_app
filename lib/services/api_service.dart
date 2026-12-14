@@ -107,9 +107,40 @@ class ApiService {
     return false;
   }
 
-  Future<Response> _withFallback(Future<Response> Function() fn) async {
+  Future<bool> _tryUpdatedServerFallback() async {
+    if (kIsWeb || _baseUrl != vercelProductionUrl) return false;
+    final probeDio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(milliseconds: 1500),
+        receiveTimeout: const Duration(milliseconds: 1500),
+        validateStatus: (status) => status != null && status < 500,
+      ),
+    );
+    for (final candidate in _fallbackUrls) {
+      if (candidate == _baseUrl) continue;
+      try {
+        final res = await probeDio.get('$candidate/api/advisories');
+        if (res.statusCode == 200) {
+          await setBaseUrl(candidate);
+          return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  Future<Response> _withFallback(
+    Future<Response> Function() fn, {
+    bool fallbackOn404 = false,
+  }) async {
     try {
-      return await fn();
+      final res = await fn();
+      if (fallbackOn404 &&
+          res.statusCode == 404 &&
+          await _tryUpdatedServerFallback()) {
+        return await fn();
+      }
+      return res;
     } on DioException catch (e) {
       final isNetErr = e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.connectionError ||
@@ -150,13 +181,19 @@ class ApiService {
 
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) async {
     await init();
-    final res = await _withFallback(() => _dio.get(path, queryParameters: query));
+    final res = await _withFallback(
+      () => _dio.get(path, queryParameters: query),
+      fallbackOn404: path.startsWith('/api/advisories'),
+    );
     return _unwrap(res);
   }
 
   Future<Map<String, dynamic>> post(String path, {dynamic data}) async {
     await init();
-    final res = await _withFallback(() => _dio.post(path, data: data));
+    final res = await _withFallback(
+      () => _dio.post(path, data: data),
+      fallbackOn404: path.startsWith('/api/auth/pilgrim-otp'),
+    );
     return _unwrap(res);
   }
 

@@ -38,6 +38,7 @@ class SocketProvider extends ChangeNotifier {
   final List<EscalationNotification> _escalations = [];
   int _serviceVersion = 0;
   int _parkingVersion = 0;
+  int _advisoryVersion = 0;
 
   bool get connected => _connected;
   bool get isTeamLeadMode => _isTeamLeadMode;
@@ -48,6 +49,7 @@ class SocketProvider extends ChangeNotifier {
   List<EscalationNotification> get escalations => _escalations;
   int get serviceVersion => _serviceVersion;
   int get parkingVersion => _parkingVersion;
+  int get advisoryVersion => _advisoryVersion;
 
   List<AlertItem> get unacknowledgedUrgentAlerts {
     final list = _alerts
@@ -136,6 +138,11 @@ class SocketProvider extends ChangeNotifier {
 
       _socket!.on('parking_updated', (_) {
         _parkingVersion++;
+        notifyListeners();
+      });
+
+      _socket!.on('advisories_updated', (_) {
+        _advisoryVersion++;
         notifyListeners();
       });
 

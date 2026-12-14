@@ -93,6 +93,9 @@ class ServiceItem {
   final String? claimantName;
   final String? claimantPhone;
   final String? claimantIdProof;
+  final String? source;
+  final String? reportedByName;
+  final String? reportedByEmail;
 
   const ServiceItem({
     required this.id,
@@ -119,6 +122,9 @@ class ServiceItem {
     this.claimantName,
     this.claimantPhone,
     this.claimantIdProof,
+    this.source,
+    this.reportedByName,
+    this.reportedByEmail,
   });
 
   factory ServiceItem.fromJson(Map<String, dynamic> json) {
@@ -147,6 +153,9 @@ class ServiceItem {
       claimantName: json['claimantName']?.toString(),
       claimantPhone: json['claimantPhone']?.toString(),
       claimantIdProof: json['claimantIdProof']?.toString(),
+      source: json['source']?.toString(),
+      reportedByName: json['reportedByName']?.toString(),
+      reportedByEmail: json['reportedByEmail']?.toString(),
     );
   }
 
@@ -176,6 +185,9 @@ class ServiceItem {
       if (claimantName != null) 'claimantName': claimantName,
       if (claimantPhone != null) 'claimantPhone': claimantPhone,
       if (claimantIdProof != null) 'claimantIdProof': claimantIdProof,
+      if (source != null) 'source': source,
+      if (reportedByName != null) 'reportedByName': reportedByName,
+      if (reportedByEmail != null) 'reportedByEmail': reportedByEmail,
     };
   }
 }
