@@ -39,6 +39,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
   Timer? _syncDebounce;
   bool _syncing = false;
   final Map<String, DateTime> _lastLocalUploadAt = {};
+  final Map<String, DateTime> _lastManualEditAt = {};
 
   @override
   void initState() {
@@ -95,8 +96,13 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
             final inUploadAt = _lastLocalUploadAt[g.camInId.toLowerCase()];
             final inRecentlyUploaded =
                 inUploadAt != null && DateTime.now().difference(inUploadAt).inMilliseconds < 3500;
+            final inManualAt = _lastManualEditAt['${g.id}:in'];
+            final inCamTs = camIn != null ? DateTime.tryParse(camIn.updatedAt) : null;
+            final inBlockedByManual = inManualAt != null &&
+                (inCamTs == null || !inCamTs.isAfter(inManualAt));
             if (camIn != null &&
                 !inRecentlyUploaded &&
+                !inBlockedByManual &&
                 ((camIn.rtspUrl?.isNotEmpty ?? false) ||
                     camIn.peopleCount > 0 ||
                     camIn.male > 0 ||
@@ -109,8 +115,13 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
             final outUploadAt = _lastLocalUploadAt[g.camOutId.toLowerCase()];
             final outRecentlyUploaded =
                 outUploadAt != null && DateTime.now().difference(outUploadAt).inMilliseconds < 3500;
+            final outManualAt = _lastManualEditAt['${g.id}:out'];
+            final outCamTs = camOut != null ? DateTime.tryParse(camOut.updatedAt) : null;
+            final outBlockedByManual = outManualAt != null &&
+                (outCamTs == null || !outCamTs.isAfter(outManualAt));
             if (camOut != null &&
                 !outRecentlyUploaded &&
+                !outBlockedByManual &&
                 ((camOut.rtspUrl?.isNotEmpty ?? false) ||
                     camOut.peopleCount > 0 ||
                     camOut.male > 0 ||
@@ -126,7 +137,10 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
     } catch (_) {}
   }
 
-  void _onStateChanged() {
+  void _onStateChanged({String? ghatId, String? direction}) {
+    if (ghatId != null && direction != null) {
+      _lastManualEditAt['$ghatId:$direction'] = DateTime.now();
+    }
     setState(() {});
     _syncDebounce?.cancel();
     _syncDebounce = Timer(const Duration(milliseconds: 900), () async {
@@ -503,7 +517,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
                       if (expanded)
                         _buildDistrictCardsGrid(
                           ghats: ghats,
-                          twoCols: isWide,
+                          twoCols: isWide && ghats.length > 1,
                         ),
                     ],
                   ),
@@ -553,7 +567,8 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
       baseUrl: _api.baseUrl,
       onUploadIn: () => _uploadVideo(g.camInId, g.id, 'in'),
       onUploadOut: () => _uploadVideo(g.camOutId, g.id, 'out'),
-      onChanged: _onStateChanged,
+      onChanged: () => _onStateChanged(),
+      onDirectionChanged: (dir) => _onStateChanged(ghatId: g.id, direction: dir),
     );
   }
 
@@ -902,6 +917,7 @@ class _GhatMonitorCard extends StatefulWidget {
   final VoidCallback onUploadIn;
   final VoidCallback onUploadOut;
   final VoidCallback onChanged;
+  final void Function(String direction)? onDirectionChanged;
 
   const _GhatMonitorCard({
     required this.ghat,
@@ -912,6 +928,7 @@ class _GhatMonitorCard extends StatefulWidget {
     required this.onUploadIn,
     required this.onUploadOut,
     required this.onChanged,
+    this.onDirectionChanged,
   });
 
   @override
@@ -1211,7 +1228,11 @@ class _GhatMonitorCardState extends State<_GhatMonitorCard> {
                     state.inMen = m;
                     state.inWomen = w;
                     state.inOthers = o;
-                    widget.onChanged();
+                    if (widget.onDirectionChanged != null) {
+                      widget.onDirectionChanged!('in');
+                    } else {
+                      widget.onChanged();
+                    }
                   },
                 );
                 final exitPanel = _CctvPanel(
@@ -1228,11 +1249,15 @@ class _GhatMonitorCardState extends State<_GhatMonitorCard> {
                     state.outMen = m;
                     state.outWomen = w;
                     state.outOthers = o;
-                    widget.onChanged();
+                    if (widget.onDirectionChanged != null) {
+                      widget.onDirectionChanged!('out');
+                    } else {
+                      widget.onChanged();
+                    }
                   },
                 );
 
-                if (c.maxWidth >= 520) {
+                if (c.maxWidth >= 560) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1588,117 +1613,124 @@ class _CctvPanelState extends State<_CctvPanel> with SingleTickerProviderStateMi
     final unique = (widget.uniquePeople != null && total > 0 && widget.uniquePeople! >= total)
         ? widget.uniquePeople!
         : total;
-    final fs = fullscreen ? 11.5 : 8.0;
+    final fs = fullscreen ? 11.5 : 8.5;
     return IgnorePointer(
-      child: Stack(
-        children: [
-          // Green Entry & Red Exit Virtual Lines
-          Positioned(
-            left: 0,
-            right: 0,
-            top: fullscreen ? 160 : 58,
-            child: Container(height: 1.2, color: const Color(0xCC22C55E)),
-          ),
-          Positioned(
-            left: 0,
-            top: fullscreen ? 161 : 59,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              color: const Color(0xFF22C55E),
-              child: const Text(
-                'ENTRY',
-                style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800),
+      child: LayoutBuilder(
+        builder: (_, constraints) {
+          final h = constraints.maxHeight;
+          final entryTop = h * 0.42;
+          final exitBottom = h * 0.20;
+          return Stack(
+            children: [
+              // Green Entry & Red Exit Virtual Lines (dynamic percentages)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: entryTop,
+                child: Container(height: 1.2, color: const Color(0xCC22C55E)),
               ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: fullscreen ? 90 : 28,
-            child: Container(height: 1.2, color: const Color(0xCCEF4444)),
-          ),
-          Positioned(
-            left: 0,
-            bottom: fullscreen ? 91 : 29,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              color: const Color(0xFFEF4444),
-              child: const Text(
-                'EXIT',
-                style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
-
-          // Translucent HUD Stats Box
-          Positioned(
-            top: fullscreen ? 16 : 30,
-            left: fullscreen ? 16 : 6,
-            child: Container(
-              padding: EdgeInsets.all(fullscreen ? 10 : 5),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.62),
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: Colors.white24),
-              ),
-              child: DefaultTextStyle(
-                style: GovStyles.tabular(
-                  fontSize: fs,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  height: 1.25,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Visible: $total | Unique: $unique'),
-                    Text('M: ${widget.men}  F: ${widget.women}  U: ${widget.others}'),
-                    Text(
-                      'Density: ${(total > 0 ? (total * 0.01).clamp(0.0, 1.0) : 0.0).toStringAsFixed(2)} | FPS: 29.1',
-                      style: GovStyles.tabular(fontSize: fs, color: const Color(0xFFE2E8F0)),
-                    ),
-                  ],
+              Positioned(
+                left: 0,
+                top: entryTop + 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  color: const Color(0xFF22C55E),
+                  child: const Text(
+                    'ENTRY',
+                    style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
-            ),
-          ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: exitBottom,
+                child: Container(height: 1.2, color: const Color(0xCCEF4444)),
+              ),
+              Positioned(
+                left: 0,
+                bottom: exitBottom + 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  color: const Color(0xFFEF4444),
+                  child: const Text(
+                    'EXIT',
+                    style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
 
-          // Animated YOLOv8 Bounding Boxes (scaled to detected count)
-          if (_showBoxes && total > 0)
-            AnimatedBuilder(
-              animation: _scanCtrl,
-              builder: (_, _) {
-                final wave = math.sin(_scanCtrl.value * 2 * math.pi);
-                return Stack(
-                  children: [
-                    _aiBoundingBox(
-                      leftFrac: 0.45 + wave * 0.04,
-                      topFrac: 0.34 - wave * 0.03,
-                      widthFrac: 0.14,
-                      heightFrac: 0.36,
-                      label: 'ID:1 0.94',
+              if (fullscreen)
+                Positioned(
+                  top: 16,
+                  left: 16,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Colors.white24),
                     ),
-                    if (total >= 2)
-                      _aiBoundingBox(
-                        leftFrac: 0.67 - wave * 0.03,
-                        topFrac: 0.41 + wave * 0.02,
-                        widthFrac: 0.12,
-                        heightFrac: 0.32,
-                        label: 'ID:2 0.89',
+                    child: DefaultTextStyle(
+                      style: GovStyles.tabular(
+                        fontSize: fs,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
                       ),
-                    if (total >= 3)
-                      _aiBoundingBox(
-                        leftFrac: 0.25 + wave * 0.03,
-                        topFrac: 0.30 + wave * 0.02,
-                        widthFrac: 0.15,
-                        heightFrac: 0.38,
-                        label: 'ID:3 0.85',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Visible: $total | Unique: $unique'),
+                          Text('M: ${widget.men}  F: ${widget.women}  U: ${widget.others}'),
+                          Text(
+                            'Density: ${(total > 0 ? (total * 0.01).clamp(0.0, 1.0) : 0.0).toStringAsFixed(2)} | FPS: 29.1',
+                            style: GovStyles.tabular(fontSize: fs, color: const Color(0xFFE2E8F0)),
+                          ),
+                        ],
                       ),
-                  ],
-                );
-              },
-            ),
-        ],
+                    ),
+                  ),
+                ),
+
+              // Animated YOLOv8 Bounding Boxes (scaled to detected count)
+              if (_showBoxes && total > 0)
+                AnimatedBuilder(
+                  animation: _scanCtrl,
+                  builder: (_, _) {
+                    final wave = math.sin(_scanCtrl.value * 2 * math.pi);
+                    return Stack(
+                      children: [
+                        _aiBoundingBox(
+                          leftFrac: 0.45 + wave * 0.04,
+                          topFrac: 0.34 - wave * 0.03,
+                          widthFrac: 0.14,
+                          heightFrac: 0.36,
+                          label: 'ID:1 0.94',
+                        ),
+                        if (total >= 2)
+                          _aiBoundingBox(
+                            leftFrac: 0.67 - wave * 0.03,
+                            topFrac: 0.41 + wave * 0.02,
+                            widthFrac: 0.12,
+                            heightFrac: 0.32,
+                            label: 'ID:2 0.89',
+                          ),
+                        if (total >= 3)
+                          _aiBoundingBox(
+                            leftFrac: 0.25 + wave * 0.03,
+                            topFrac: 0.30 + wave * 0.02,
+                            widthFrac: 0.15,
+                            heightFrac: 0.38,
+                            label: 'ID:3 0.85',
+                          ),
+                      ],
+                    );
+                  },
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1756,225 +1788,228 @@ class _CctvPanelState extends State<_CctvPanel> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) {
     final hasVideo = _controller != null && _controller!.value.isInitialized;
+    final total = widget.men + widget.women + widget.others;
+    final unique = (widget.uniquePeople != null && total > 0 && widget.uniquePeople! >= total)
+        ? widget.uniquePeople!
+        : total;
+    final density = total > 0 ? (total * 0.01).clamp(0.0, 1.0) : 0.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // .cctv-screen container
+        // 3-zone stacked CCTV bezel (header / 16:9 video / telemetry strip — zero overlap)
         Container(
-          height: 152,
           decoration: BoxDecoration(
             color: const Color(0xFF05070A),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(6),
             border: Border.all(color: const Color(0xFF334155), width: 1.5),
             boxShadow: const [
-              BoxShadow(color: Color(0x99000000), blurRadius: 10),
+              BoxShadow(color: Color(0x40000000), blurRadius: 8),
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: Stack(
+          child: Column(
             children: [
-              if (hasVideo)
-                Positioned.fill(
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    clipBehavior: Clip.hardEdge,
-                    child: SizedBox(
-                      width: _controller!.value.size.width,
-                      height: _controller!.value.size.height,
-                      child: VideoPlayer(_controller!),
-                    ),
-                  ),
-                )
-              else
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.videocam_off_outlined,
-                          size: 22,
-                          color: Colors.white.withValues(alpha: 0.25),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.videoUrl != null
-                              ? 'Stream Ready (${widget.camId})'
-                              : 'No CCTV feed uploaded',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.45),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
+              // Zone 1: Top Control Strip
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF020617),
+                  border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
                 ),
-
-              if (hasVideo) Positioned.fill(child: _buildAiHudOverlay()),
-
-              // Moving Teal Scanline
-              AnimatedBuilder(
-                animation: _scanCtrl,
-                builder: (_, _) {
-                  return Positioned(
-                    left: 0,
-                    right: 0,
-                    top: _scanCtrl.value * 150,
-                    child: IgnorePointer(
-                      child: Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.transparent,
-                              AppColors.govTeal.withValues(alpha: 0.45),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-
-              // Top HUD Bar
-              Positioned(
-                top: 8,
-                left: 8,
-                right: 8,
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: AppColors.govText.withValues(alpha: 0.9),
+                        color: const Color(0xFF0F172A),
                         borderRadius: BorderRadius.circular(2),
                         border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const PulseDot(color: AppColors.critBright, size: 6.5),
-                          const SizedBox(width: 5),
+                          const PulseDot(color: AppColors.critBright, size: 6),
+                          const SizedBox(width: 4),
                           Text(
                             widget.isEntry ? 'LIVE IN' : 'LIVE OUT',
                             style: const TextStyle(
-                              fontSize: 9.5,
+                              fontSize: 9,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
-                              letterSpacing: 0.8,
+                              letterSpacing: 0.7,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Flexible(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.black54,
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: Text(
-                                widget.camId,
-                                style: GovStyles.tabular(
-                                  fontSize: 9,
-                                  color: Colors.white.withValues(alpha: 0.78),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                          if (hasVideo) ...[
-                            const SizedBox(width: 4),
-                            Material(
-                              color: Colors.black54,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(4),
-                                side: const BorderSide(color: Colors.white24),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: _openFullscreen,
-                                child: const Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(
-                                    Icons.fullscreen,
-                                    size: 14,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Bottom HUD Bar + Touch-friendly Upload Feed Button
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 7,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
+                    const SizedBox(width: 6),
+                    Expanded(
                       child: Text(
-                        'AI DETECT: ON | REC',
+                        widget.camId,
                         style: GovStyles.tabular(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.accentMint.withValues(alpha: 0.65),
+                          fontSize: 9,
+                          color: Colors.white.withValues(alpha: 0.75),
+                          fontWeight: FontWeight.w600,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 6),
                     Material(
-                      color: AppColors.govTeal.withValues(alpha: 0.9),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        side: BorderSide(
-                          color: AppColors.accentMint.withValues(alpha: 0.45),
-                        ),
-                      ),
+                      color: AppColors.govTeal,
+                      borderRadius: BorderRadius.circular(4),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: widget.onUpload,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(Icons.upload, size: 11, color: Colors.white),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: 3),
                               Text(
-                                hasVideo ? 'CHANGE FEED' : 'UPLOAD FEED',
+                                hasVideo ? 'CHANGE' : 'UPLOAD',
                                 style: const TextStyle(
-                                  fontSize: 9,
+                                  fontSize: 8.5,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
-                                  letterSpacing: 0.4,
+                                  letterSpacing: 0.3,
                                 ),
                               ),
                             ],
                           ),
                         ),
+                      ),
+                    ),
+                    if (hasVideo) ...[
+                      const SizedBox(width: 4),
+                      Material(
+                        color: const Color(0xFF1E293B),
+                        borderRadius: BorderRadius.circular(4),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _openFullscreen,
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(Icons.fullscreen, size: 13, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // Zone 2: Dynamic 16:9 Video Stage (BoxFit.contain prevents cropping/override)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: LayoutBuilder(
+                  builder: (_, box) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (hasVideo)
+                        FittedBox(
+                          fit: BoxFit.contain,
+                          child: SizedBox(
+                            width: _controller!.value.size.width,
+                            height: _controller!.value.size.height,
+                            child: VideoPlayer(_controller!),
+                          ),
+                        )
+                      else
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.videocam_off_outlined,
+                                  size: 22,
+                                  color: Colors.white.withValues(alpha: 0.25),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  widget.videoUrl != null
+                                      ? 'Stream Ready (${widget.camId})'
+                                      : 'No CCTV feed uploaded',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (hasVideo) Positioned.fill(child: _buildAiHudOverlay()),
+                      AnimatedBuilder(
+                        animation: _scanCtrl,
+                        builder: (_, _) => Positioned(
+                          left: 0,
+                          right: 0,
+                          top: _scanCtrl.value * box.maxHeight,
+                          child: IgnorePointer(
+                            child: Container(
+                              height: 2,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.transparent,
+                                    AppColors.govTeal.withValues(alpha: 0.45),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Zone 3: Dedicated Bottom Telemetry Strip (never overlaps video)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF020617),
+                  border: Border(top: BorderSide(color: Color(0xFF1E293B))),
+                ),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 3,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Visible: $total  Unique: $unique',
+                      style: GovStyles.tabular(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'M:${widget.men} F:${widget.women} U:${widget.others}',
+                      style: GovStyles.tabular(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFCBD5E1),
+                      ),
+                    ),
+                    Text(
+                      'Density: ${density.toStringAsFixed(2)} | AI: ON',
+                      style: GovStyles.tabular(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.accentMint.withValues(alpha: 0.85),
                       ),
                     ),
                   ],
