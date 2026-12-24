@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
 import '../models/ghat_data.dart';
 import '../models/service_data.dart';
+import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/service_location_map.dart';
 
@@ -70,15 +72,20 @@ class _WaterSupplyScreenState extends State<WaterSupplyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final scope = auth.userGhatScope;
+    final canBrowseAllGhats = auth.isAdmin || auth.isPilgrim;
+    final effectiveGhat = scope ?? _selectedGhat;
+
     final waterPoints = kServiceLocationPoints
         .where((p) =>
             p.category == 'water-supply' &&
-            (_selectedGhat == 'all' || p.ghatId == _selectedGhat))
+            (effectiveGhat == 'all' || p.ghatId == effectiveGhat))
         .toList();
     final waterItems = buildInitialServiceItems()
         .where((i) =>
             i.category == 'water-supply' &&
-            (_selectedGhat == 'all' || i.ghatId == _selectedGhat))
+            (effectiveGhat == 'all' || i.ghatId == effectiveGhat))
         .toList();
 
     final availableKiosks =
@@ -102,19 +109,19 @@ class _WaterSupplyScreenState extends State<WaterSupplyScreen> {
             totalKiosks: waterPoints.length,
             availableKiosks: availableKiosks,
             refillKiosks: refillKiosks,
-            ghatCount: kMonitoredGhats.length,
+            ghatCount: canBrowseAllGhats ? kMonitoredGhats.length : 1,
           ),
           const SizedBox(height: 12),
-          _ghatFilterRow(),
+          _ghatFilterRow(scope, canBrowseAllGhats),
           const SizedBox(height: 12),
-          _tabBar(),
+          _tabBar(canBrowseAllGhats),
           const SizedBox(height: 12),
           if (_activeTab == 'kiosks') ...[
             _kiosksList(waterPoints),
           ] else if (_activeTab == 'ghats') ...[
             _ghatWiseWaterList(waterItems),
           ] else ...[
-            _ecoRecyclingPointsList(),
+            _ecoRecyclingPointsList(effectiveGhat),
           ],
         ],
       ),
@@ -300,10 +307,15 @@ class _WaterSupplyScreenState extends State<WaterSupplyScreen> {
     );
   }
 
-  Widget _ghatFilterRow() {
+  Widget _ghatFilterRow(String? scope, bool canBrowseAllGhats) {
+    final ghatOptions = canBrowseAllGhats
+        ? kMonitoredGhats
+        : kMonitoredGhats.where((g) => g.id == scope).toList();
+    final value = scope ?? _selectedGhat;
+
     return DropdownButtonFormField<String>(
-      key: ValueKey('water-ghat-$_selectedGhat'),
-      initialValue: _selectedGhat,
+      key: ValueKey('water-ghat-$value-$canBrowseAllGhats'),
+      initialValue: value,
       isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Filter by Ghat',
@@ -311,25 +323,32 @@ class _WaterSupplyScreenState extends State<WaterSupplyScreen> {
         isDense: true,
       ),
       items: [
-        const DropdownMenuItem(
-          value: 'all',
-          child: Text('All 12 Pushkar Ghats'),
-        ),
-        ...kMonitoredGhats.map(
+        if (canBrowseAllGhats)
+          const DropdownMenuItem(
+            value: 'all',
+            child: Text('All 12 Pushkar Ghats'),
+          ),
+        ...ghatOptions.map(
           (g) => DropdownMenuItem(
             value: g.id,
             child: Text('${g.name} (${g.district})'),
           ),
         ),
       ],
-      onChanged: (v) => setState(() => _selectedGhat = v ?? 'all'),
+      onChanged: canBrowseAllGhats
+          ? (v) => setState(() => _selectedGhat = v ?? 'all')
+          : null,
     );
   }
 
-  Widget _tabBar() {
-    const tabs = [
+  Widget _tabBar(bool canBrowseAllGhats) {
+    final tabs = [
       ('kiosks', 'Water Kiosks & Map', Icons.water_drop_outlined),
-      ('ghats', 'All 12 Ghats Water Status', Icons.temple_hindu_outlined),
+      (
+        'ghats',
+        canBrowseAllGhats ? 'All 12 Ghats Water Status' : 'Assigned Ghat Water Status',
+        Icons.temple_hindu_outlined,
+      ),
       ('recycling', 'Bottle Recycling Bins', Icons.recycling_rounded),
     ];
 
@@ -606,11 +625,11 @@ class _WaterSupplyScreenState extends State<WaterSupplyScreen> {
     );
   }
 
-  Widget _ecoRecyclingPointsList() {
-    final list = _selectedGhat == 'all'
+  Widget _ecoRecyclingPointsList(String effectiveGhat) {
+    final list = effectiveGhat == 'all'
         ? _ghatShredders
         : _ghatShredders
-            .where((s) => s['ghatId']?.toString() == _selectedGhat)
+            .where((s) => s['ghatId']?.toString() == effectiveGhat)
             .toList();
 
     return Column(

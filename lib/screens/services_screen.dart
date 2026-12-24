@@ -101,13 +101,17 @@ class _ServicesScreenState extends State<ServicesScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialCategory != oldWidget.initialCategory ||
         widget.initialGhat != oldWidget.initialGhat) {
+      final scope = context.read<AuthProvider>().userGhatScope;
       setState(() {
         final initCat = widget.initialCategory;
         _activeCat = (initCat != null && initCat != 'all')
             ? initCat
             : kServiceCategories.first.id;
         _formCategory = _activeCat;
-        if (widget.initialGhat != null) {
+        if (scope != null && scope.isNotEmpty) {
+          _selectedGhat = scope;
+          _formGhatId = scope;
+        } else if (widget.initialGhat != null) {
           _selectedGhat = widget.initialGhat!;
           if (widget.initialGhat != 'all') {
             _formGhatId = widget.initialGhat!;
@@ -128,19 +132,31 @@ class _ServicesScreenState extends State<ServicesScreen> {
   }
 
   Future<void> _fetchAll() async {
+    final scope = context.read<AuthProvider>().userGhatScope;
+    List<ServiceItem> filterByScope(List<ServiceItem> list) =>
+        scope != null ? list.where((i) => i.ghatId == scope).toList() : list;
+
     if (_items.isEmpty) setState(() => _loading = true);
     try {
       final res = await _api.get('/api/services');
-      if (res['success'] == true && res['items'] is List && (res['items'] as List).isNotEmpty) {
-        _items = (res['items'] as List)
-            .whereType<Map<String, dynamic>>()
-            .map(ServiceItem.fromJson)
-            .toList();
+      if (res['success'] == true && res['items'] is List) {
+        _items = filterByScope(
+          (res['items'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(ServiceItem.fromJson)
+              .toList(),
+        );
       } else if (_items.isEmpty) {
-        _items = buildInitialServiceItems();
+        _items = filterByScope(buildInitialServiceItems());
+      } else {
+        _items = filterByScope(_items);
       }
     } catch (_) {
-      if (_items.isEmpty) _items = buildInitialServiceItems();
+      if (_items.isEmpty) {
+        _items = filterByScope(buildInitialServiceItems());
+      } else {
+        _items = filterByScope(_items);
+      }
     }
 
     try {
