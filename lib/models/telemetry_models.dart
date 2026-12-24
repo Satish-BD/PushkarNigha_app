@@ -6,7 +6,7 @@ class AppUser {
   final String role; // pilgrim | admin | operator | supervisor | team_lead
   final String? assignedDistrict;
   final String? assignedGhat;
-  final String? assignedService; // all | medical | lost-found | water-supply | sanitation | rescue | transport
+  final String? assignedService; // all | medical | lost-found | water-supply | sanitation | feeding-rooms | rescue | transport
   final bool approved;
   final bool passwordChanged;
   final String? createdAt;

@@ -367,6 +367,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         () => widget.onOpenServices?.call(category: 'sanitation'),
       ),
       (
+        'Feeding Rooms',
+        Icons.child_care_outlined,
+        const Color(0xFFDB2777),
+        () => widget.onOpenServices?.call(category: 'feeding-rooms'),
+      ),
+      (
         'Shuttles & Parking',
         Icons.directions_bus_outlined,
         AppColors.transportEmerald,
@@ -1409,6 +1415,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         return Icons.water_drop_outlined;
       case 'sanitation':
         return Icons.wc_rounded;
+      case 'feeding-rooms':
+        return Icons.child_care_outlined;
       case 'rescue':
         return Icons.support_outlined;
       case 'transport':

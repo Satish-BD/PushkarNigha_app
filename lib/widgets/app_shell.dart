@@ -24,6 +24,7 @@ const List<_SidebarSubItem> _kSidebarServiceSubitems = [
   _SidebarSubItem('medical', 'Medical & First Aid'),
   _SidebarSubItem('lost-found', 'Lost & Found'),
   _SidebarSubItem('sanitation', 'Sanitation & Toilets'),
+  _SidebarSubItem('feeding-rooms', 'Feeding Rooms'),
   _SidebarSubItem('rescue', 'River Rescue'),
   _SidebarSubItem('transport', 'Shuttles & Parking'),
 ];

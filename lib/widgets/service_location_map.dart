@@ -20,6 +20,7 @@ const Map<String, String> _categoryTitles = {
   'medical': 'Medical & First Aid Camp Locations',
   'lost-found': 'Lost & Found / Information Booth Locations',
   'sanitation': 'Sanitation & Bio-Toilet Locations',
+  'feeding-rooms': 'Mother & Baby Feeding Room Locations',
   'rescue': 'River Rescue & SDRF Station Locations',
   'transport': 'Parking Areas & Shuttle Hub Locations',
 };

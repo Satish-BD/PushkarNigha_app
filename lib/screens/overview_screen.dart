@@ -161,6 +161,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
       'lost-found': 'LNF',
       'water-supply': 'WAT',
       'sanitation': 'SAN',
+      'feeding-rooms': 'FDR',
       'rescue': 'RES',
       'transport': 'TRN',
     };
@@ -2537,6 +2538,8 @@ class _OverviewScreenState extends State<OverviewScreen> {
         return Icons.water_drop_outlined;
       case 'sanitation':
         return Icons.cleaning_services_outlined;
+      case 'feeding-rooms':
+        return Icons.child_care_outlined;
       case 'rescue':
         return Icons.support;
       case 'transport':

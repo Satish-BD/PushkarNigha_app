@@ -14,6 +14,7 @@ import '../providers/socket_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/medical_analytics_panel.dart';
 import '../widgets/service_location_map.dart';
+import 'feeding_rooms_screen.dart';
 import 'lost_found_screen.dart';
 import 'water_supply_screen.dart';
 
@@ -58,6 +59,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     'all',
     'medical',
     'sanitation',
+    'feeding-rooms',
     'rescue',
     'transport',
   ];
@@ -304,6 +306,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
       'lost-found': 'LNF',
       'water-supply': 'WAT',
       'sanitation': 'SAN',
+      'feeding-rooms': 'FDR',
       'rescue': 'RES',
       'transport': 'TRN',
     };
@@ -618,6 +621,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
         return Icons.water_drop_outlined;
       case 'sanitation':
         return Icons.cleaning_services_outlined;
+      case 'feeding-rooms':
+        return Icons.child_care_outlined;
       case 'rescue':
         return Icons.support_outlined;
       case 'transport':
@@ -633,6 +638,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
     }
     if (_activeCat == 'lost-found') {
       return LostFoundScreen(
+        items: scopedItems,
+        onRefresh: _fetchAll,
+        initialGhat: _effectiveGhat(scope),
+      );
+    }
+    if (_activeCat == 'feeding-rooms') {
+      return FeedingRoomsScreen(
         items: scopedItems,
         onRefresh: _fetchAll,
         initialGhat: _effectiveGhat(scope),
@@ -772,8 +784,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
             const SizedBox(height: 3),
             Text(
               isUserPortal
-                  ? 'Find Medical Aid, Lost & Found, Drinking Water, Bio-Toilets, River Rescue, and Free Shuttles & Parking across all 12 ghats.'
-                  : 'Coordinate Medical Aid, Lost & Found, Water Supply, Sanitation, River Rescue, and Shuttles across all 12 ghats.',
+                  ? 'Find Medical Aid, Lost & Found, Drinking Water, Bio-Toilets, Feeding Rooms, River Rescue, and Free Shuttles & Parking across all 12 ghats.'
+                  : 'Coordinate Medical Aid, Lost & Found, Water Supply, Sanitation, Feeding Rooms, River Rescue, and Shuttles across all 12 ghats.',
               style: const TextStyle(fontSize: 11.5, color: AppColors.govMuted),
             ),
           ],
