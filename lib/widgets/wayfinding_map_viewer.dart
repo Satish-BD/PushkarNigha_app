@@ -381,7 +381,6 @@ class _QuickWayfindingMapsSheetState extends State<_QuickWayfindingMapsSheet> {
                                 final m = _maps[idx];
                                 return Material(
                                   color: const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(12),
                                   clipBehavior: Clip.antiAlias,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
