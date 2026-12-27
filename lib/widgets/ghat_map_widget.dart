@@ -6,7 +6,9 @@ import 'package:latlong2/latlong.dart' hide Path;
 import '../core/theme.dart';
 import '../models/ghat_data.dart';
 import '../models/service_data.dart';
+import '../services/api_service.dart';
 import '../services/location_service.dart';
+import 'wayfinding_map_viewer.dart';
 
 class _WaterMapPoint {
   final String id;
@@ -136,6 +138,7 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
   bool _locating = false;
   String? _locationStatus;
   double _currentZoom = 9.4;
+  Map<String, WayfindingMapMeta> _wayfindingMapsByGhat = {};
 
   @override
   void initState() {
@@ -147,6 +150,25 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
       vsync: this,
       duration: const Duration(milliseconds: 2000),
     )..repeat();
+    _fetchWayfindingMaps();
+  }
+
+  Future<void> _fetchWayfindingMaps() async {
+    try {
+      final res = await ApiService().get('/api/wayfinding-maps');
+      if (res['success'] == true && res['maps'] is List && mounted) {
+        final next = <String, WayfindingMapMeta>{};
+        for (final raw in res['maps'] as List) {
+          if (raw is Map<String, dynamic>) {
+            final meta = WayfindingMapMeta.fromJson(raw);
+            if (meta.ghatId.isNotEmpty) {
+              next[meta.ghatId] = meta;
+            }
+          }
+        }
+        setState(() => _wayfindingMapsByGhat = next);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -1181,6 +1203,85 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
     );
   }
 
+  List<Widget> _buildWayfindingMapSection(GhatData g) {
+    final meta = _wayfindingMapsByGhat[g.id];
+    if (meta == null) return const [];
+
+    final baseUrl = ApiService().baseUrl;
+    return [
+      const SizedBox(height: 10),
+      Material(
+        color: const Color(0xFFF8FAFC),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => showWayfindingImagePopup(
+            context,
+            ghatId: g.id,
+            ghatName: g.name,
+            imageUrl: meta.imageUrl,
+            baseUrl: baseUrl,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(7),
+                  child: SizedBox(
+                    width: 88,
+                    height: 50,
+                    child: Image.network(
+                      meta.resolveUrl(baseUrl),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const ColoredBox(
+                        color: Color(0xFFE2E8F0),
+                        child: Icon(Icons.map_outlined,
+                            size: 20, color: AppColors.govMuted),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ghat Map',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.govText,
+                        ),
+                      ),
+                      Text(
+                        'Tap to zoom',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.govMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.open_in_full_rounded,
+                  size: 16,
+                  color: AppColors.govTeal,
+                ),
+                const SizedBox(width: 4),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
   Widget _buildGhatDetailCard(
     GhatData g,
     List<MapOperator> visibleOperators, {
@@ -1315,6 +1416,7 @@ class _GhatMapWidgetState extends State<GhatMapWidget>
               ),
             ],
           ),
+          ..._buildWayfindingMapSection(g),
           if (assignedOps.isNotEmpty || nearbyServices.isNotEmpty) ...[
             const SizedBox(height: 10),
             const Divider(),

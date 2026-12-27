@@ -235,6 +235,31 @@ class ApiService {
     return _unwrap(res);
   }
 
+  Future<Map<String, dynamic>> uploadBytes(
+    String path, {
+    required List<int> bytes,
+    required String fileName,
+    String? contentType,
+    Map<String, dynamic>? fields,
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    await init();
+    final formData = FormData.fromMap({
+      if (fields != null) ...fields,
+      'file': MultipartFile.fromBytes(
+        bytes,
+        filename: fileName,
+        contentType: contentType != null ? DioMediaType.parse(contentType) : null,
+      ),
+    });
+    final res = await _dio.post(
+      path,
+      data: formData,
+      onSendProgress: onProgress,
+    );
+    return _unwrap(res);
+  }
+
   Map<String, dynamic> _unwrap(Response res) {
     final status = res.statusCode ?? 500;
     if (res.data is Map<String, dynamic>) {

@@ -12,6 +12,7 @@ import '../providers/socket_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../widgets/ghat_map_widget.dart';
+import '../widgets/wayfinding_map_viewer.dart';
 
 class UserHomeScreen extends StatefulWidget {
   final void Function({String? category, String? ghatId})? onOpenServices;
@@ -349,6 +350,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   Widget _buildQuickActionsStrip() {
     final actions = [
       (
+        'Ghat Maps',
+        Icons.map_outlined,
+        AppColors.govTeal,
+        () => showQuickWayfindingMapsSheet(context),
+      ),
+      (
         'Drinking Water',
         Icons.water_drop_outlined,
         AppColors.waterBlue,
@@ -601,13 +608,39 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                   ],
                 ),
               ),
-              TextButton.icon(
-                onPressed: widget.onOpenGhats,
-                icon: const Icon(Icons.list_alt_rounded, size: 15),
-                label: const Text(
-                  'All 12 Ghats',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                ),
+              Wrap(
+                spacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => showQuickWayfindingMapsSheet(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
+                      minimumSize: const Size(0, 30),
+                      side: const BorderSide(color: AppColors.govTeal),
+                    ),
+                    icon: const Icon(Icons.map_outlined,
+                        size: 14, color: AppColors.govTeal),
+                    label: const Text(
+                      'Ghat Maps',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.govTeal,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: widget.onOpenGhats,
+                    icon: const Icon(Icons.list_alt_rounded, size: 15),
+                    label: const Text(
+                      'All 12 Ghats',
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

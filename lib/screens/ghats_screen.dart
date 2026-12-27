@@ -6,6 +6,7 @@ import '../models/ghat_data.dart';
 import '../models/service_data.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
+import '../widgets/wayfinding_map_viewer.dart';
 
 class GhatsScreen extends StatefulWidget {
   final void Function({String? category, String? ghatId})? onOpenServices;
@@ -619,10 +620,31 @@ class _GhatsScreenState extends State<GhatsScreen> {
                               const SizedBox(height: 6),
                               SizedBox(
                                 width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => showWayfindingImagePopup(
+                                    context,
+                                    ghatId: g.id,
+                                    ghatName: g.name,
+                                  ),
+                                  icon: const Icon(Icons.map_outlined,
+                                      size: 16, color: AppColors.govTeal),
+                                  label: const Text(
+                                    'View Ghat Map',
+                                    style: TextStyle(
+                                      color: AppColors.govTeal,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              SizedBox(
+                                width: double.infinity,
                                 child: ElevatedButton.icon(
                                   onPressed: () => widget.onOpenServices
                                       ?.call(ghatId: g.id),
-                                  icon: const Icon(Icons.map_outlined, size: 16),
+                                  icon: const Icon(Icons.location_on_outlined,
+                                      size: 16),
                                   label: Text(
                                       'Open Full Services & Map for ${g.name}'),
                                 ),
